@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server'
-import fs from 'fs'
-import type { TopologyData } from '@/types'
+import fs from 'node:fs'
+import type { TopologyData } from '../../../types'
 import {
   IMPACT_CAVEATS,
   collectContracts,
@@ -10,9 +9,9 @@ import {
   nodeRef,
   normalizeDepth,
   summarizeImpact,
-} from '@/lib/impact'
+} from '../../../lib/impact.ts'
 
-import { requireDataFile } from '@/lib/dataPath'
+import { requireDataFile } from '../../../lib/dataPath.ts'
 
 function readData(): TopologyData {
   return JSON.parse(fs.readFileSync(requireDataFile().file, 'utf-8')) as TopologyData
@@ -32,28 +31,28 @@ export async function GET(request: Request) {
     const url = new URL(request.url)
     const id = (url.searchParams.get('id') || '').trim()
     if (!id) {
-      return NextResponse.json(
+      return Response.json(
         { error: '缺少参数 id（系统节点 id），例：/api/impact?id=mysql&depth=3' },
         { status: 400 },
       )
     }
 
     const data = readData()
-    if (!data.nodes.some((n) => n.id === id)) {
-      return NextResponse.json({ error: `系统不存在：${id}` }, { status: 404 })
-    }
-
     const depth = normalizeDepth(url.searchParams.get('depth'))
     const analysis = computeImpact(data, id, depth)
+    if (!analysis.validFocus) {
+      return Response.json({ error: `系统不存在：${id}` }, { status: 404 })
+    }
 
-    return NextResponse.json({
+    return Response.json({
       level: 'metadata',
       generatedAt: new Date().toISOString(),
       focus: nodeRef(data, id),
       depth: analysis.depth,
       summary: summarizeImpact(data, analysis),
-      upstream: analysis.up.map((u) => ({ ...nodeRef(data, u.id), distance: u.depth, via: u.via })),
-      downstream: analysis.down.map((u) => ({ ...nodeRef(data, u.id), distance: u.depth, via: u.via })),
+      coverage: analysis.coverage,
+      upstream: analysis.up.map((u) => ({ ...nodeRef(data, u.id), ...u, distance: u.depth })),
+      downstream: analysis.down.map((u) => ({ ...nodeRef(data, u.id), ...u, distance: u.depth })),
       businessFlows: analysis.affectedFlows.map((f) => ({
         id: f.id,
         name: f.name,
@@ -70,8 +69,8 @@ export async function GET(request: Request) {
       contracts: collectContracts(data, id),
       caveats: IMPACT_CAVEATS,
     })
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'Unknown error'
-    return NextResponse.json({ error: msg }, { status: 500 })
+  } catch {
+    // fs / JSON 错误可能包含实例绝对路径和本地内容，不向客户端泄漏。
+    return Response.json({ error: '无法读取或分析拓扑数据，请检查服务端数据配置。', code: 'IMPACT_DATA_ERROR' }, { status: 500 })
   }
 }

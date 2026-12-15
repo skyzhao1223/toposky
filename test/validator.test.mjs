@@ -10,12 +10,30 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { registerHooks } from 'node:module'
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('@/')) {
+      const relative = specifier === '@/types' ? 'types/index' : specifier.slice(2)
+      return nextResolve(new URL(`../src/${relative}.ts`, import.meta.url).href, context)
+    }
+    return nextResolve(specifier, context)
+  },
+})
+const { validateTopology } = await import('../src/lib/validateTopology.ts')
+const { checkTopologyShape } = await import('../src/lib/topologyShape.ts')
 
 const ROOT = process.cwd()
 const DEMO = path.join(ROOT, 'examples/demo/topology.json')
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'topo-validator-test-'))
 
-test.after(() => fs.rmSync(TMP, { recursive: true, force: true }))
+test.after(() => {
+  // 清理前确认这是本测试刚创建的临时目录，不对实例 data/ 做删除。
+  assert.equal(path.dirname(path.resolve(TMP)), path.resolve(os.tmpdir()))
+  assert.ok(path.basename(TMP).startsWith('topo-validator-test-'))
+  fs.rmSync(TMP, { recursive: true, force: true })
+})
 
 const demo = () => JSON.parse(fs.readFileSync(DEMO, 'utf-8'))
 
@@ -117,4 +135,116 @@ test('读不到数据文件时给出可读报错（退出码非 0）', () => {
   }
   assert.notEqual(status, 0)
   assert.match(out, /未找到拓扑数据/)
+})
+
+const minimal = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'examples/minimal/topology.json'), 'utf8'))
+const badShapes = [
+  ['null-top', () => null],
+  ['array-top', () => []],
+  ['missing-relations', (d) => { delete d.relations; return d }],
+  ['relations-object', (d) => { d.relations = {}; return d }],
+  ['null-node', (d) => { d.nodes[0] = null; return d }],
+  ['object-id', (d) => { d.nodes[0].id = {}; return d }],
+  ['null-id', (d) => { d.nodes[0].id = null; return d }],
+  ['object-name', (d) => { d.nodes[0].name = {}; return d }],
+  ['null-name', (d) => { d.nodes[0].name = null; return d }],
+  ['object-description', (d) => { d.nodes[0].description = {}; return d }],
+  ['missing-description', (d) => { delete d.nodes[0].description; return d }],
+  ['relations-source-object', (d) => { d.relations[0].source = {}; return d }],
+  ['relations-target-null', (d) => { d.relations[0].target = null; return d }],
+  ['relations-id-number', (d) => { d.relations[0].id = 42; return d }],
+  ['entryRoutes-object', (d) => { d.entryRoutes = {}; return d }],
+  ['entryRoutes-null', (d) => { d.entryRoutes = null; return d }],
+  ['entryRoutes-null-item', (d) => { d.entryRoutes = [null]; return d }],
+  ['entryRoutes-bad-env', (d) => { d.entryRoutes = [{ env: {}, domain: 'fictional.example.invalid', path: '/' }]; return d }],
+  ['links-string', (d) => { d.nodes[0].links = 'broken'; return d }],
+  ['links-repo-object', (d) => { d.nodes[0].links = { repo: {} }; return d }],
+  ['links-extension-object', (d) => { d.nodes[0].links = { custom: {} }; return d }],
+  ['environment-array', (d) => { d.nodes[0].environments = []; return d }],
+  ['environment-null', (d) => { d.nodes[0].environments = { production: null }; return d }],
+  ['environment-status-object', (d) => { d.nodes[0].environments = { production: { status: {} } }; return d }],
+  ['environment-replicas-string', (d) => { d.nodes[0].environments = { production: { status: 'running', replicas: '2' } }; return d }],
+  ['contacts-object', (d) => { d.nodes[0].contacts = {}; return d }],
+  ['contacts-name-null', (d) => { d.nodes[0].contacts = [{ name: null }]; return d }],
+  ['position-null', (d) => { d.nodes[0].position = null; return d }],
+  ['position-string', (d) => { d.nodes[0].position = { x: '1', y: 2 }; return d }],
+  ['evidence-string', (d) => { d.relations[0].evidence = 'broken'; return d }],
+  ['evidence-null', (d) => { d.relations[0].evidence = null; return d }],
+  ['evidence-ref-object', (d) => { d.relations[0].evidence.ref = {}; return d }],
+  ['contract-array', (d) => { d.relations[0].contract = []; return d }],
+  ['relation-environments-object', (d) => { d.relations[0].environments = {}; return d }],
+  ['processCatalog-null', (d) => { d.processCatalog = null; return d }],
+  ['processCatalog-missing-domains', (d) => { d.processCatalog = { dependencies: [] }; return d }],
+  ['processCatalog-groups-object', (d) => { d.processCatalog = { domains: [{ id: 'oa', name: '虚构域', groups: {} }], dependencies: [] }; return d }],
+  ['businessFlows-steps-object', (d) => { d.businessFlows = [{ id: 'fictional-flow', name: '虚构流', steps: {} }]; return d }],
+  ['businessFlows-missing-steps', (d) => { d.businessFlows = [{ id: 'fictional-flow', name: '虚构流' }]; return d }],
+  ['businessLineGroups-children-null', (d) => { d.businessLineGroups = [{ id: 'fictional-group', name: '虚构分组', children: null }]; return d }],
+  ['domains-null-item', (d) => { d.domains = [null]; return d }],
+  ['systems-object-id', (d) => { d.systems = [{ id: {}, name: '虚构系统' }]; return d }],
+  ['layers-order-object', (d) => { d.layers = [{ id: 'application', order: {} }]; return d }],
+]
+
+for (const [name, mutate] of badShapes) {
+  test(`任意 JSON 基础结构：runtime/CLI 同一守卫拒绝 ${name}，无 TypeError`, () => {
+    const value = mutate(minimal())
+    const shape = checkTopologyShape(value)
+    const runtime = validateTopology(value)
+    assert.equal(shape.ok, false)
+    assert.equal(runtime.ok, false)
+    assert.deepEqual(runtime.errors, shape.errors)
+    const cli = runValidate(value, `shape-${name}`)
+    assert.equal(cli.status, 1)
+    assert.match(cli.output, /基础结构校验失败/)
+    assert.match(cli.output, /数据源：/)
+    assert.doesNotMatch(cli.output, /TypeError|Cannot read properties|\.forEach is not a function/)
+    for (const error of shape.errors) assert.ok(cli.output.includes(error), error)
+  })
+}
+
+for (const [label, location, unsafeUrl] of [
+  ['javascript-url', 'url', 'javascript:alert(1)'],
+  ['mixed-control-protocol', 'url', ' \nJaVa\tsCrIpT:alert(1)'],
+  ['data-url', 'url', 'data:text/html,<script>alert(1)</script>'],
+  ['file-url', 'url', 'file:///fictional/example'],
+  ['unsafe-repo', 'links', 'javascript:alert(1)'],
+  ['unsafe-env', 'environments', 'vbscript:msgbox(1)'],
+]) {
+  test(`runtime/CLI 拒绝不安全外链 ${label}，从不 fetch URL`, () => {
+    const value = minimal()
+    if (location === 'links') value.nodes[0].links = { repo: unsafeUrl }
+    else if (location === 'environments') value.nodes[0].environments = { production: { status: 'running', deployUrl: unsafeUrl } }
+    else value.nodes[0].url = unsafeUrl
+    const runtime = validateTopology(value)
+    assert.equal(runtime.ok, false)
+    assert.match(runtime.errors.join('\n'), /链接协议不安全/)
+    const cli = runValidate(value, label)
+    assert.equal(cli.status, 1)
+    for (const error of runtime.errors) assert.ok(cli.output.includes(error), error)
+  })
+}
+
+test('允许 http(s)/相对链接，不改变输入，也不自动获取这些 URL', () => {
+  const value = minimal()
+  value.nodes[0].url = 'https://fictional.example.invalid/app'
+  value.nodes[0].links = { repo: 'https://fictional.example.invalid/repo', wiki: '/fictional/tutorial' }
+  value.nodes[0].environments = { production: { status: 'running', url: '../fictional/app' } }
+  const before = JSON.stringify(value)
+  assert.equal(validateTopology(value).ok, true)
+  assert.equal(JSON.stringify(value), before)
+  assert.equal(runValidate(value, 'safe-links').status, 0)
+})
+
+test('缺证据/核实/强度仍只提醒；注册表缺 name/color 保留原有 warning', () => {
+  const value = minimal()
+  for (const relation of value.relations) { delete relation.evidence; delete relation.confidence }
+  value.domains = [{ id: 'fictional-domain' }]
+  value.processHosts = [{ id: 'fictional-engine' }]
+  const runtime = validateTopology(value)
+  assert.equal(runtime.ok, true)
+  assert.match(runtime.warnings.join('\n'), /未填写 evidence/)
+  assert.match(runtime.warnings.join('\n'), /缺少名称/)
+  assert.match(runtime.warnings.join('\n'), /缺少颜色/)
+  const cli = runValidate(value, 'missing-evidence-warnings')
+  assert.equal(cli.status, 0)
+  assert.match(cli.output, /未填写 evidence/)
 })

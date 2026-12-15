@@ -24,6 +24,7 @@ import { useTopology } from '@/hooks/useTopology'
 import { useAuthor } from '@/hooks/useAuthor'
 import { applySaveResult } from '@/utils/saveFeedback'
 import { DEMO_MODE } from '@/lib/demoMode'
+import DataLoadFailure from '@/components/DataLoadFailure'
 import { TopologyData, SystemLayer, BusinessFlow, RelationType, EnvType, buildDomainMaps, RELATION_LABELS, CONTRACT_KIND_LABELS, CONFIDENCE_COLORS, CONFIDENCE_LABELS } from '@/types'
 import { describeEvidence, confidenceUsage, EVIDENCE_CAVEAT } from '@/lib/evidence'
 
@@ -31,7 +32,8 @@ const { Sider, Content } = Layout
 const { Title } = Typography
 
 export default function Home() {
-  const { data: shared, loading: sharedLoading } = useTopology()
+  const { data: shared, loading: sharedLoading, source, error: sharedError, refresh } = useTopology()
+  const readOnly = DEMO_MODE || source.readonly
   const [data, setData] = useState<TopologyData>({ nodes: [], relations: [] })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -142,7 +144,7 @@ export default function Home() {
   }, [fetchData])
 
   const handleSave = useCallback(async () => {
-    if (DEMO_MODE) {
+    if (readOnly) {
       message.warning('演示模式为只读：请在本地运行 npm run dev 后编辑。')
       return
     }
@@ -161,14 +163,16 @@ export default function Home() {
     } finally {
       setSaving(false)
     }
-  }, [data, author, handleReload])
+  }, [data, author, handleReload, readOnly])
 
   const handleDataChange = (newData: TopologyData) => {
+    if (readOnly) return
     setData(newData)
     setHasChanges(true)
   }
 
   const handleNodePositionChange = (nodeId: string, position: { x: number; y: number }) => {
+    if (readOnly) return
     setData((prev) => ({
       ...prev,
       nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, position } : n)),
@@ -210,6 +214,8 @@ export default function Home() {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [hasChanges, handleSave])
+
+  if (sharedError) return <DataLoadFailure error={sharedError} onRetry={refresh} />
 
   return (
     <Layout className="h-screen">
@@ -256,7 +262,7 @@ export default function Home() {
                 </Button>
               </Tooltip>
             )}
-            {!DEMO_MODE && (
+            {!readOnly && (
               <Tooltip title="版本管理">
                 <Button icon={<HistoryOutlined />} onClick={() => setVersionDrawerOpen(true)} size="small" />
               </Tooltip>
@@ -264,14 +270,14 @@ export default function Home() {
             <Tooltip title="刷新数据">
               <Button icon={<ReloadOutlined />} onClick={fetchData} size="small" />
             </Tooltip>
-            {!DEMO_MODE && <AuthorControl author={author} onChange={updateAuthor} />}
-            <Tooltip title={DEMO_MODE ? '演示模式为只读' : '保存 (⌘S)'}>
+            {!readOnly && <AuthorControl author={author} onChange={updateAuthor} />}
+            <Tooltip title={readOnly ? '当前来源为只读，不会写入实例' : '保存 (⌘S)'}>
               <Button
                 type="primary"
                 icon={<SaveOutlined />}
                 onClick={handleSave}
                 loading={saving}
-                disabled={!hasChanges || DEMO_MODE}
+                disabled={!hasChanges || readOnly}
                 size="small"
               >
                 保存
@@ -460,7 +466,7 @@ export default function Home() {
           </div>
         </Sider>
       </Layout>
-      {!DEMO_MODE && (
+      {!readOnly && (
         <VersionManager
           open={versionDrawerOpen}
           onClose={() => setVersionDrawerOpen(false)}
@@ -542,7 +548,7 @@ export default function Home() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[ev.confidence] }} />
                 <span style={{ color: CONFIDENCE_COLORS[ev.confidence] }}>可信度 {CONFIDENCE_LABELS[ev.confidence]}</span>
-                <span className="text-[11px] text-gray-400">{confidenceUsage(ev.confidence)}</span>
+                <span className="text-[11px] text-gray-400">{confidenceUsage(ev.effectiveConfidence)}</span>
                 {!ev.verified && <span className="text-orange-500 text-[11px]">未核实</span>}
               </div>
               <div className="bg-gray-50 rounded p-3 space-y-1">

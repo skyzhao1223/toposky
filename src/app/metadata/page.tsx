@@ -25,6 +25,7 @@ import { useAuthor } from '@/hooks/useAuthor'
 import { applySaveResult } from '@/utils/saveFeedback'
 import AuthorControl from '@/components/AuthorControl'
 import { DEMO_MODE } from '@/lib/demoMode'
+import DataLoadFailure from '@/components/DataLoadFailure'
 
 const { Title, Paragraph } = Typography
 
@@ -112,7 +113,8 @@ type ProcessRow = ProcessInfo & {
 }
 
 export default function MetadataPage() {
-  const { data: shared, loading: sharedLoading, refresh } = useTopology()
+  const { data: shared, loading: sharedLoading, refresh, source, error: sharedError } = useTopology()
+  const readOnly = DEMO_MODE || source.readonly
   const [data, setData] = useState<TopologyData>({ nodes: [], relations: [] })
   const [mode, setMode] = useState<Mode>('inventory')
   const [dirty, setDirty] = useState(false)
@@ -178,6 +180,7 @@ export default function MetadataPage() {
   const processOptions = useMemo(() => processList.map((p) => ({ value: p.id, label: p.name })), [processList])
 
   const patch = (updater: (d: TopologyData) => TopologyData) => {
+    if (readOnly) return
     setData(updater)
     setDirty(true)
   }
@@ -299,7 +302,7 @@ export default function MetadataPage() {
   }
 
   const handleSave = async () => {
-    if (DEMO_MODE) {
+    if (readOnly) {
       message.warning('演示模式为只读：请在本地运行 npm run dev 后编辑。')
       return
     }
@@ -498,7 +501,7 @@ export default function MetadataPage() {
         const ev = describeEvidence(r)
         return (
           <div className="flex flex-col gap-0.5">
-            <span className="flex items-center gap-1 text-[12px]" title={confidenceUsage(ev.confidence)}>
+            <span className="flex items-center gap-1 text-[12px]" title={confidenceUsage(ev.effectiveConfidence)}>
               <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[ev.confidence] }} />
               <span style={{ color: CONFIDENCE_COLORS[ev.confidence] }}>{CONFIDENCE_LABELS[ev.confidence]}</span>
             </span>
@@ -659,6 +662,7 @@ export default function MetadataPage() {
     updateFlow(editingFlowId, { steps })
   }
 
+  if (sharedError) return <DataLoadFailure error={sharedError} onRetry={refresh} />
   if (loading) return <div className="h-full flex items-center justify-center"><Spin size="large" description="加载中..." /></div>
 
   return (
@@ -672,16 +676,16 @@ export default function MetadataPage() {
             </Paragraph>
           </div>
           <Space>
-            <AuthorControl author={author} onChange={updateAuthor} />
+            {!readOnly && <AuthorControl author={author} onChange={updateAuthor} />}
             <Segmented
               value={mode}
               onChange={(v) => setMode(v as Mode)}
-              options={[{ label: '字段清单', value: 'inventory' }, { label: '数据编辑', value: 'edit' }]}
+              options={[{ label: '字段清单', value: 'inventory' }, { label: readOnly ? '当前只读' : '数据编辑', value: 'edit', disabled: readOnly }]}
             />
             {mode === 'edit' && (
               <>
                 {dirty && <Tag color="orange" className="!mr-0">未保存</Tag>}
-                <Button type="primary" icon={<SaveOutlined />} loading={saving} disabled={!dirty || DEMO_MODE} onClick={handleSave}>
+                <Button type="primary" icon={<SaveOutlined />} loading={saving} disabled={!dirty || readOnly} onClick={handleSave}>
                   保存
                 </Button>
               </>

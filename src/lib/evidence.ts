@@ -5,8 +5,8 @@
  *   来源类型（evidence.kind）+ 可定位出处（evidence.ref）+ 核实结论（evidence.verdict）
  *
  * 设计约束（与 src/lib/impact.ts 一致）：
- *   只用 type-only import，因此可被页面、/api 与 Node 原生脚本共用
- *   （Node 原生跑 .ts 时不解析相对路径的运行时导入）。
+ *   本文件只用 type-only import，可被页面、/api 与 Node 原生脚本共用。
+ *   消费方运行时用显式 .ts 扩展名，兼容 Node ≥22.18 原生类型剥离。
  *   界面标签（CONFIDENCE_LABELS 等）留在 @/types；本文件只负责**句子级口径**，
  *   避免各页面各写一套说法。
  *
@@ -48,11 +48,35 @@ const VERDICT_TEXT: Record<EvidenceVerdict, string> = {
   refutes: '有反证（应删/降级）',
 }
 
-/** 关系用途口径（与 AGENTS.md 第四节一致） */
+export const CONFIDENCE_RANK: Readonly<Record<RelationConfidence, number>> = { doubtful: 0, low: 1, medium: 2, high: 3 }
+
+/** 缺证据、未核实与核实后的四态分开呈现，不把 absent 推断为 refutes。 */
+export type EvidenceState = 'missing' | 'unverified' | EvidenceVerdict
+export type EvidenceReviewFlag = 'missing-confidence' | 'doubtful-confidence' | 'missing-evidence' | 'unverified' | 'weak' | 'absent' | 'refutes'
+
+/** 仅用于路径注解选出最需复核的状态；不会替代 confidence 或产生否定事实。 */
+export const EVIDENCE_STATE_RANK: Readonly<Record<EvidenceState, number>> = {
+  supports: 0, weak: 1, absent: 2, unverified: 3, missing: 4, refutes: 5,
+}
+
+/**
+ * 可供传播/统计使用的有效强度，唯一口径：
+ * 缺 confidence = 未评估（doubtful）；supports 不自动升级；
+ * 无支持结论（缺证据/未核实/weak/absent）至多 low；refutes 一律 doubtful。
+ */
+export function effectiveConfidence(rel: SystemRelation): RelationConfidence {
+  const declared = rel.confidence || 'doubtful'
+  const verdict = rel.evidence?.verdict
+  if (verdict === 'refutes') return 'doubtful'
+  if (verdict === 'supports') return declared
+  return CONFIDENCE_RANK[declared] > CONFIDENCE_RANK.low ? 'low' : declared
+}
+
+/** 关系用途口径（与 AGENTS.md 第四节一致），传入有效强度而非单独的录入强度。 */
 export function confidenceUsage(c: RelationConfidence): string {
   switch (c) {
     case 'high':
-      return '可用于变更决策与对外承诺'
+      return '须有支持记录才可参与变更评审，不单独作为发布保证'
     case 'medium':
       return '可用于圈定范围、通知团队'
     case 'low':
@@ -63,12 +87,19 @@ export function confidenceUsage(c: RelationConfidence): string {
 }
 
 export const EVIDENCE_CAVEAT =
-  '「填了 evidence 字段」≠「核实过」（后者要求有 verdict）；absent 只代表「按该来源没搜到」，不等于不存在；refutes 才是「有反证」。'
+  '来源标注、核实结论记录和有效路径强度是三件事。high 也必须配合 supports 才算有强支持记录；这不是工具重新核验或发布保证。absent 只表示按该来源未找到，refutes 才表示有反证。'
 
 export interface EvidenceView {
+  /** 兼容字段：录入 confidence，缺省 doubtful；传播应使用 effectiveConfidence。 */
   confidence: RelationConfidence
   confidenceLabel: string
-  /** 是否做过核实（有 verdict） */
+  effectiveConfidence: RelationConfidence
+  evidenceState: EvidenceState
+  refuted: boolean
+  /** 来源是否提供了可定位 ref；不擅自改变旧 high + supports 契约。 */
+  hasLocator: boolean
+  reviewFlags: EvidenceReviewFlag[]
+  /** 是否录入核实结论（有 verdict），不表示本工具重新核验 */
   verified: boolean
   kind?: EvidenceKind
   kindLabel?: string
@@ -80,9 +111,9 @@ export interface EvidenceView {
   pendingData?: PendingData
   /** 一句话结论（给人看，含出处） */
   headline: string
-  /** 是否可用于变更决策 / 对外承诺（high + 已核实 + supports） */
+  /** 兼容强路径口径（high + supports 记录），不是工具重新核验或发布保证 */
   committable: boolean
-  /** 是否需人工复核（doubtful / absent / refutes） */
+  /** 是否需人工复核（未评估/未支持/弱依据/待查/反证） */
   needsReview: boolean
 }
 
@@ -93,13 +124,20 @@ export function describeEvidence(rel: SystemRelation): EvidenceView {
   const ev = rel.evidence
   const verdict = ev?.verdict
   const verified = Boolean(verdict)
-  const where = ev?.ref ? `（${ev.ref}）` : ''
+  const effective = effectiveConfidence(rel)
+  const evidenceState: EvidenceState = verdict || (ev ? 'unverified' : 'missing')
+  const reviewFlags: EvidenceReviewFlag[] = []
+  if (!rel.confidence) reviewFlags.push('missing-confidence')
+  else if (c === 'doubtful') reviewFlags.push('doubtful-confidence')
+  if (evidenceState === 'missing') reviewFlags.push('missing-evidence')
+  else if (evidenceState !== 'supports') reviewFlags.push(evidenceState)
+  const where = ev?.ref?.trim() ? `（${ev.ref}）` : ''
   const kindText = ev ? KIND_TEXT[ev.kind] ?? ev.kind : ''
 
   let headline: string
   if (!ev) headline = '无证据来源，未核实'
   else if (!verdict) headline = `仅有来源标注（${kindText}），未核实`
-  else if (verdict === 'supports') headline = `${kindText}核实通过${where}`
+  else if (verdict === 'supports') headline = `${kindText}有支持记录${where || '（未定位出处）'}`
   else if (verdict === 'weak') headline = `证据偏弱${where}`
   else if (verdict === 'absent') headline = `按该来源未检索到证据（待查，不等于不存在）${where}`
   else headline = `有反证，应删或降级${where}`
@@ -107,6 +145,11 @@ export function describeEvidence(rel: SystemRelation): EvidenceView {
   return {
     confidence: c,
     confidenceLabel: CONFIDENCE_TEXT[c],
+    effectiveConfidence: effective,
+    evidenceState,
+    refuted: verdict === 'refutes',
+    hasLocator: Boolean(ev?.ref?.trim()),
+    reviewFlags,
     verified,
     kind: ev?.kind,
     kindLabel: ev?.kind ? KIND_TEXT[ev.kind] ?? ev.kind : undefined,
@@ -116,8 +159,8 @@ export function describeEvidence(rel: SystemRelation): EvidenceView {
     verdictLabel: verdict ? VERDICT_TEXT[verdict] : undefined,
     pendingData: ev?.pendingData,
     headline,
-    committable: c === 'high' && verdict === 'supports',
-    needsReview: c === 'doubtful' || verdict === 'absent' || verdict === 'refutes',
+    committable: effective === 'high' && verdict === 'supports',
+    needsReview: reviewFlags.length > 0,
   }
 }
 
@@ -133,7 +176,7 @@ export interface EvidenceSummary {
   byKind: Record<string, number>
   /** 可用于变更决策 / 对外承诺 */
   committable: number
-  /** 需人工复核（doubtful / absent / refutes） */
+  /** 需人工复核（未评估/未支持/弱依据/待查/反证） */
   needsReview: number
   /** 口径冲突：有 verdict=supports 但 confidence 仍为 doubtful */
   verdictButDoubtful: number

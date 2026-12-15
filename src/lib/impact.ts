@@ -4,14 +4,16 @@
  * 口径（与 /impact 页面、/api/impact 一致）：
  *   **受影响集合 = 上游 ∪ 下游 ∪ 自身**，沿依赖图双向传播，深度受限（depth 层）。
  *
- * 本模块刻意保持纯计算、零运行时依赖（只用 type-only import），因此可被三处共用：
+ * 本模块保持纯计算，仅运行时导入共享 evidence.ts（显式扩展名），因此可被三处共用：
  *   1. 页面：src/app/impact/page.tsx
  *   2. 服务端：src/app/api/impact/route.ts（供内部/外部/后续 MCP 工具调用）
- *   3. 一致性校验：scripts/check-impact-parity.mjs（Node 原生跑 .ts，无需额外依赖）
+ *   3. Node 原生脚本：直接 import .ts，无需额外依赖
  *
  * 本模块是影响面的唯一实现，避免多处口径漂移。
  */
-import type { BusinessFlow, ProcessHost, RelationConfidence, SystemNode, TopologyData } from '../types'
+import type { BusinessFlow, ProcessHost, RelationConfidence, SystemNode, SystemRelation, TopologyData } from '../types'
+import { CONFIDENCE_RANK, EVIDENCE_STATE_RANK, describeEvidence } from './evidence.ts'
+import type { EvidenceReviewFlag, EvidenceState, EvidenceView } from './evidence.ts'
 
 /** 传播深度上限（与页面选择器一致） */
 export const MAX_IMPACT_DEPTH = 3
@@ -22,44 +24,59 @@ export const IMPACT_CAVEATS = [
   '元数据图谱级口径：受影响 = 业务流程路径触及了受影响系统，不等于该变更必然导致其故障。',
   '节点粒度为「系统/服务」，边为调用/依赖/消息等粗粒度关系，不含接口字段与条件分支。',
   '结论用于圈定范围、通知团队、初筛回归；精确定位请结合变更 diff、接口契约与测试用例。',
-  '每条传播路径带「最弱一环」可信度：只要链路上有一条 low/doubtful 的依赖，该条结论就只能当线索，不可对外承诺。',
+  '路径强度取 evidence.ts 的有效最弱一环；high 必须全程 high + supports，缺证据/weak/absent 至多为线索，refutes 路径仅为反证待核候选，不作为已确认事实。',
+  '多路径选有效强度最强者，同强度短路径优先，再按稳定关系 ID 排序；paths 与 reviewFlags 保留其他弱/反证路径，不代表它们已被核销。',
+  'trust 按上下游唯一节点的最佳路径计数（不含分析对象）；上下游方向条目可能重叠，不应相加作为总数。',
+  'coverage.complete=false 表示达到每方向路径探索上限：结果是已探索候选下界，不能声称全量范围或据缺失判断无依赖；verified/supports 仅指录入记录，不是本工具重新核验。',
 ]
 
 export function normalizeDepth(input: unknown, fallback = DEFAULT_IMPACT_DEPTH): number {
-  // 显式传 null/'' 是「没传」（URLSearchParams.get 缺参返回 null），应走默认值而不是被 Number(null)=0 截成 1
-  if (input === null || input === undefined || input === '') return fallback
+  // 即使调用方传非法 fallback，也保证深度始终 1..3。
+  const safeFallback = Number.isFinite(fallback)
+    ? Math.min(Math.max(Math.trunc(fallback), 1), MAX_IMPACT_DEPTH) : DEFAULT_IMPACT_DEPTH
+  if (input === null || input === undefined || input === '') return safeFallback
   const n = typeof input === 'number' ? input : Number(input)
-  if (!Number.isFinite(n)) return fallback
+  if (!Number.isFinite(n)) return safeFallback
   return Math.min(Math.max(Math.trunc(n), 1), MAX_IMPACT_DEPTH)
 }
 
-export interface ImpactNode {
-  id: string
-  /** 距分析对象的层级距离（1 = 直接相邻） */
+export type ImpactReviewFlag = EvidenceReviewFlag | 'alternative-needs-review' | 'conflicting-path-evidence' | 'exploration-incomplete'
+
+export interface ImpactPath {
+  /** 选定路径的长度，不保证为最短图距离：强路径优先。 */
   depth: number
-  /** 传播路径上的关系标签 */
   via: string[]
-  /**
-   * 传播路径上**最弱一环**的证据强度。
-   * 一条链路的可信度取决于它最弱的那条边 —— 只要经过一条 doubtful，整条结论就不可承诺。
-   */
+  nodeIds: string[]
+  relationIds: string[]
+  /** evidence.ts 有效强度的最弱一环；并列最弱边取稳定 ID 最小者。 */
   confidence: RelationConfidence
-  /** 路径最弱一环对应的关系 id（供界面回查「凭什么」，见 src/lib/evidence.ts） */
   weakestRelationId?: string
+  /** 路径上最需复核的证据状态，不与「最弱边」混为一谈。 */
+  evidenceState: EvidenceState
+  /** verified 仅表示每条边都有录入 verdict，不是本工具重新核验。 */
+  verified: boolean
+  supported: boolean
+  committable: boolean
+  refuted: boolean
+  hasLocator: boolean
+  needsReview: boolean
+  reviewFlags: ImpactReviewFlag[]
 }
 
-/** 可信度分层：按「路径最弱一环」统计受影响范围 */
+export interface ImpactNode extends ImpactPath {
+  id: string
+  /** 所有已探索简单路径，按选路规则排序；第 0 条为代表路径，注解各自独立。 */
+  paths: ImpactPath[]
+  /** needsReview/reviewFlags 聚合全部 paths；其他字段属于代表路径，不混合两条路径的证据。 */
+}
+
+/** 可信度分层：按上/下游唯一节点（排除 focus）的最佳路径统计。 */
 export interface TrustBreakdown {
   high: number
   medium: number
   low: number
   doubtful: number
 }
-
-const CONF_RANK: Record<RelationConfidence, number> = { doubtful: 0, low: 1, medium: 2, high: 3 }
-/** 取两者中更弱的一个 */
-const weaker = (a: RelationConfidence, b: RelationConfidence): RelationConfidence =>
-  CONF_RANK[a] <= CONF_RANK[b] ? a : b
 
 export interface AffectedProcess {
   id: string
@@ -69,109 +86,178 @@ export interface AffectedProcess {
   host?: ProcessHost
 }
 
+/** 每个方向至多记录这些候选路径，避免密集导入图指数膨胀。 */
+export const MAX_IMPACT_PATHS = 10_000
+export interface ImpactCoverage {
+  complete: boolean
+  exploredPaths: number
+  /** 每方向上限；总探索数量不超过 2 * limit。 */
+  limit: number
+  up: { complete: boolean; exploredPaths: number }
+  down: { complete: boolean; exploredPaths: number }
+  ignoredDanglingRelations: number
+}
+
 export interface ImpactAnalysis {
   focusId: string
+  validFocus: boolean
   depth: number
   up: ImpactNode[]
   down: ImpactNode[]
-  /** 上游 ∪ 下游 ∪ 自身 */
+  /** 上游 ∪ 下游 ∪ 自身；无效 focus 则为空，绝不制造节点。 */
   impactIds: Set<string>
   affectedFlows: BusinessFlow[]
   affectedProcesses: AffectedProcess[]
-  /** 可信度分层（按路径最弱一环） */
   trust: TrustBreakdown
+  coverage: ImpactCoverage
+}
+
+const compareId = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0
+const compareIds = (a: string[], b: string[]): number => {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    const result = compareId(a[i], b[i])
+    if (result) return result
+  }
+  return a.length - b.length
+}
+const comparePaths = (a: ImpactPath, b: ImpactPath): number =>
+  CONFIDENCE_RANK[b.confidence] - CONFIDENCE_RANK[a.confidence] ||
+  a.depth - b.depth || compareIds(a.relationIds, b.relationIds) || compareIds(a.nodeIds, b.nodeIds)
+
+function annotatePath(nodeIds: string[], edges: { relation: SystemRelation; evidence: EvidenceView }[]): ImpactPath {
+  const weakest = [...edges].sort((a, b) =>
+    CONFIDENCE_RANK[a.evidence.effectiveConfidence] - CONFIDENCE_RANK[b.evidence.effectiveConfidence] ||
+    compareId(a.relation.id, b.relation.id),
+  )[0]
+  const state = edges.map((e) => e.evidence.evidenceState).sort((a, b) => EVIDENCE_STATE_RANK[b] - EVIDENCE_STATE_RANK[a])[0]
+  const reviewFlags = [...new Set(edges.flatMap((e) => e.evidence.reviewFlags))].sort(compareId)
+  return {
+    depth: edges.length,
+    via: edges.map((e) => e.relation.label || e.relation.relationType),
+    nodeIds,
+    relationIds: edges.map((e) => e.relation.id),
+    confidence: weakest.evidence.effectiveConfidence,
+    weakestRelationId: weakest.relation.id,
+    evidenceState: state,
+    verified: edges.every((e) => e.evidence.verified),
+    supported: edges.every((e) => e.evidence.verdict === 'supports'),
+    committable: edges.every((e) => e.evidence.committable),
+    refuted: edges.some((e) => e.evidence.refuted),
+    hasLocator: edges.every((e) => e.evidence.hasLocator),
+    needsReview: edges.some((e) => e.evidence.needsReview),
+    reviewFlags,
+  }
 }
 
 /**
- * 计算影响面。算法与页面原实现逐行等价（BFS + 先到先得，不覆盖已访问节点）。
+ * 有界枚举上/下游的简单路径；不可用「节点已见过」剪枝，否则会漏掉较长强路径及其剩余深度预算。
+ * 入边/出边先稳定排序，故完整及截断结果均不受 nodes/relations 数组顺序影响。
+ * 完整性仅针对当前图谱、指定深度，不代表外部依赖已全部采集或重新核验。
  */
-export function computeImpact(data: TopologyData, focusId: string, depth: unknown = DEFAULT_IMPACT_DEPTH): ImpactAnalysis {
+export function computeImpact(
+  data: TopologyData,
+  focusId: string,
+  depth: unknown = DEFAULT_IMPACT_DEPTH,
+  options: { maxPaths?: number } = {},
+): ImpactAnalysis {
   const d = normalizeDepth(depth)
+  const limit = Number.isFinite(options.maxPaths)
+    ? Math.min(MAX_IMPACT_PATHS, Math.max(1, Math.trunc(options.maxPaths!))) : MAX_IMPACT_PATHS
+  const nodeIds = new Set(data.nodes.map((n) => n.id))
+  const validFocus = nodeIds.has(focusId)
   const relations = data.relations || []
+  const usable = relations.filter((r) => nodeIds.has(r.source) && nodeIds.has(r.target))
+  const incoming = new Map<string, SystemRelation[]>()
+  const outgoing = new Map<string, SystemRelation[]>()
+  for (const r of usable) {
+    if (!incoming.has(r.target)) incoming.set(r.target, [])
+    if (!outgoing.has(r.source)) outgoing.set(r.source, [])
+    incoming.get(r.target)!.push(r)
+    outgoing.get(r.source)!.push(r)
+  }
+  for (const adjacent of [incoming, outgoing]) {
+    for (const edges of adjacent.values()) edges.sort((a, b) => compareId(a.id, b.id))
+  }
+  const evidence = new Map(usable.map((r) => [r, describeEvidence(r)]))
 
-  const up = new Map<string, { depth: number; via: string[]; confidence: RelationConfidence; relId: string }>()
-  const down = new Map<string, { depth: number; via: string[]; confidence: RelationConfidence; relId: string }>()
-
-  const qUp: string[] = [focusId]
-  up.set(focusId, { depth: 0, via: [], confidence: 'high', relId: '' })
-  while (qUp.length > 0) {
-    const cur = qUp.shift() as string
-    const curD = up.get(cur)!.depth
-    if (curD >= d) continue
-    relations.forEach((r) => {
-      if (r.target === cur && !up.has(r.source)) {
-        const curConf = up.get(cur)!.confidence
-        const edgeConf = r.confidence || 'low'
-        up.set(r.source, {
-          depth: curD + 1,
-          via: [...up.get(cur)!.via, r.label || r.relationType],
-          confidence: weaker(curConf, edgeConf),
-          // 链路最弱一环落在哪条边上：边比已有链路更弱（或并列）时记这条边
-          relId: CONF_RANK[edgeConf] <= CONF_RANK[curConf] ? r.id : up.get(cur)!.relId,
-        })
-        qUp.push(r.source)
+  function traverse(direction: 'up' | 'down') {
+    const pathsByNode = new Map<string, ImpactPath[]>()
+    const coverage = { complete: true, exploredPaths: 0 }
+    const adjacent = direction === 'up' ? incoming : outgoing
+    function visit(ids: string[], edges: { relation: SystemRelation; evidence: EvidenceView }[]): void {
+      if (edges.length >= d) return
+      const cur = ids[ids.length - 1]
+      for (const r of adjacent.get(cur) || []) {
+        const next = direction === 'up' ? r.source : r.target
+        if (ids.includes(next)) continue // 环与自环不重复进入路径，也不把 focus 加入 trust。
+        if (coverage.exploredPaths >= limit) {
+          coverage.complete = false
+          return
+        }
+        const nextIds = [...ids, next]
+        const nextEdges = [...edges, { relation: r, evidence: evidence.get(r)! }]
+        const candidate = annotatePath(nextIds, nextEdges)
+        const paths = pathsByNode.get(next) || []
+        paths.push(candidate)
+        pathsByNode.set(next, paths)
+        coverage.exploredPaths += 1
+        visit(nextIds, nextEdges)
+        if (!coverage.complete) return
       }
-    })
+    }
+    if (validFocus) visit([focusId], [])
+    const list: ImpactNode[] = [...pathsByNode].map(([id, paths]) => {
+      paths.sort(comparePaths)
+      const flags = new Set<ImpactReviewFlag>(paths.flatMap((p) => p.reviewFlags))
+      if (paths.slice(1).some((p) => p.needsReview)) flags.add('alternative-needs-review')
+      if (paths.some((p) => p.supported) && paths.some((p) => p.refuted)) flags.add('conflicting-path-evidence')
+      return { ...paths[0], id, paths, needsReview: paths.some((p) => p.needsReview), reviewFlags: [...flags].sort(compareId) }
+    }).sort((a, b) => a.depth - b.depth || compareId(a.id, b.id))
+    return { list, coverage }
   }
 
-  const qDown: string[] = [focusId]
-  down.set(focusId, { depth: 0, via: [], confidence: 'high', relId: '' })
-  while (qDown.length > 0) {
-    const cur = qDown.shift() as string
-    const curD = down.get(cur)!.depth
-    if (curD >= d) continue
-    relations.forEach((r) => {
-      if (r.source === cur && !down.has(r.target)) {
-        const curConf = down.get(cur)!.confidence
-        const edgeConf = r.confidence || 'low'
-        down.set(r.target, {
-          depth: curD + 1,
-          via: [...down.get(cur)!.via, r.label || r.relationType],
-          confidence: weaker(curConf, edgeConf),
-          relId: CONF_RANK[edgeConf] <= CONF_RANK[curConf] ? r.id : down.get(cur)!.relId,
-        })
-        qDown.push(r.target)
-      }
-    })
+  const upResult = traverse('up')
+  const downResult = traverse('down')
+  const up = upResult.list
+  const down = downResult.list
+  const coverage: ImpactCoverage = {
+    complete: upResult.coverage.complete && downResult.coverage.complete,
+    exploredPaths: upResult.coverage.exploredPaths + downResult.coverage.exploredPaths,
+    limit,
+    up: upResult.coverage,
+    down: downResult.coverage,
+    ignoredDanglingRelations: relations.length - usable.length,
   }
-
-  const impactIds = new Set<string>([focusId, ...up.keys(), ...down.keys()])
-
+  if (!coverage.complete) {
+    for (const n of [...up, ...down]) {
+      n.needsReview = true
+      n.reviewFlags = [...new Set<ImpactReviewFlag>([...n.reviewFlags, 'exploration-incomplete'])].sort(compareId)
+    }
+  }
+  const impactIds = new Set<string>(validFocus
+    ? [focusId, ...[...new Set([...up, ...down].map((n) => n.id))].sort(compareId)] : [])
   const affectedFlows = (data.businessFlows || []).filter((f) =>
     f.steps.some((s) => impactIds.has(s.nodeId)),
-  )
-
+  ).sort((a, b) => compareId(a.id, b.id))
   const affectedProcesses: AffectedProcess[] = []
   data.processCatalog?.domains.forEach((dom) =>
     dom.groups.forEach((g) =>
       g.processes.forEach((p) => {
-        const hit = (p.systems || []).some((sid) => impactIds.has(sid))
-        if (hit) affectedProcesses.push({ id: p.id, name: p.name, domainId: dom.id, groupName: g.name, host: p.host })
+        if ((p.systems || []).some((sid) => impactIds.has(sid))) {
+          affectedProcesses.push({ id: p.id, name: p.name, domainId: dom.id, groupName: g.name, host: p.host })
+        }
       }),
     ),
   )
-
-  const toList = (
-    m: Map<string, { depth: number; via: string[]; confidence: RelationConfidence; relId: string }>,
-  ): ImpactNode[] =>
-    Array.from(m.entries())
-      .filter(([id]) => id !== focusId)
-      .map(([id, v]) => ({
-        id,
-        depth: v.depth,
-        via: v.via,
-        confidence: v.confidence,
-        weakestRelationId: v.relId || undefined,
-      }))
-
-  const listUp = toList(up)
-  const listDown = toList(down)
+  affectedProcesses.sort((a, b) => compareId(a.id, b.id))
   const trust: TrustBreakdown = { high: 0, medium: 0, low: 0, doubtful: 0 }
-  ;[...listUp, ...listDown].forEach((n) => {
-    trust[n.confidence] += 1
-  })
-
-  return { focusId, depth: d, up: listUp, down: listDown, impactIds, affectedFlows, affectedProcesses, trust }
+  const bestByNode = new Map<string, ImpactPath>()
+  for (const n of [...up, ...down]) {
+    const current = bestByNode.get(n.id)
+    if (!current || comparePaths(n, current) < 0) bestByNode.set(n.id, n)
+  }
+  for (const path of bestByNode.values()) trust[path.confidence] += 1
+  return { focusId, validFocus, depth: d, up, down, impactIds, affectedFlows, affectedProcesses, trust, coverage }
 }
 
 /** 受影响范围涉及的负责人（按系统数降序） */
@@ -183,7 +269,7 @@ export function collectOwners(data: TopologyData, impactIds: Set<string>): { own
   })
   return Array.from(counts.entries())
     .map(([owner, count]) => ({ owner, count }))
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || compareId(a.owner, b.owner))
 }
 
 /** 受影响范围涉及的代码仓库（按系统数降序） */
@@ -197,16 +283,21 @@ export function collectRepos(data: TopologyData, impactIds: Set<string>): { repo
     map.get(repo)!.push({ id: node.id, name: node.name })
   })
   return Array.from(map.entries())
-    .map(([repo, systems]) => ({ repo, count: systems.length, systems }))
-    .sort((a, b) => b.count - a.count)
+    .map(([repo, systems]) => ({ repo, count: systems.length, systems: systems.sort((a, b) => compareId(a.id, b.id)) }))
+    .sort((a, b) => b.count - a.count || compareId(a.repo, b.repo))
 }
 
 /** 分析对象的直接依赖契约（接口/topic/表） */
 export function collectContracts(data: TopologyData, focusId: string) {
+  const ids = new Set(data.nodes.map((n) => n.id))
+  if (!ids.has(focusId)) return []
   const nameOf = (id: string): string => data.nodes.find((n) => n.id === id)?.name || id
   return (data.relations || [])
-    .filter((r) => r.source === focusId || r.target === focusId)
+    .filter((r) => ids.has(r.source) && ids.has(r.target) && (r.source === focusId || r.target === focusId))
+    .sort((a, b) => compareId(a.id, b.id))
     .map((r) => ({
+      relationId: r.id,
+      evidence: describeEvidence(r),
       direction: r.source === focusId ? 'out' : 'in',
       from: { id: r.source, name: nameOf(r.source) },
       to: { id: r.target, name: nameOf(r.target) },
@@ -215,12 +306,19 @@ export function collectContracts(data: TopologyData, focusId: string) {
     }))
 }
 
+/** nodeIds is exploration order; upstream must be reversed to display the registered dependency direction. */
+export function dependencyPathNodeIds(nodeIds: readonly string[], direction: 'up' | 'down'): string[] {
+  return direction === 'up' ? [...nodeIds].reverse() : [...nodeIds]
+}
+
 /** 摘要数字 */
 export function summarizeImpact(data: TopologyData, analysis: ImpactAnalysis) {
   return {
     upstream: analysis.up.length,
     downstream: analysis.down.length,
-    total: analysis.impactIds.size - 1,
+    total: analysis.validFocus ? analysis.impactIds.size - 1 : 0,
+    validFocus: analysis.validFocus,
+    coverage: analysis.coverage,
     businessFlows: analysis.affectedFlows.length,
     processes: analysis.affectedProcesses.length,
     repos: collectRepos(data, analysis.impactIds).length,
@@ -228,7 +326,7 @@ export function summarizeImpact(data: TopologyData, analysis: ImpactAnalysis) {
     contracts: collectContracts(data, analysis.focusId).length,
     // 可信度分层：一次影响分析里，哪些结论建立在强证据上、哪些只是线索
     trust: analysis.trust,
-    /** 结论可直接承诺的条数（路径全程 high） */
+    /** 唯一节点中有全程 high + supports 路径的数量；录入支持记录不是本工具重新核验或发布保证。 */
     trustCommittable: analysis.trust.high,
     /** 结论仅可作线索的条数（路径含 low/doubtful） */
     trustIndicative: analysis.trust.low + analysis.trust.doubtful,

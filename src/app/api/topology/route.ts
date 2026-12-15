@@ -5,9 +5,9 @@ import { validateTopology } from '@/lib/validateTopology'
 import { commitData, currentVersion } from '@/lib/gitStore'
 import { ensureWritableDataFile, requireDataFile } from '@/lib/dataPath'
 
-export const VERSION_HEADER = 'X-Topology-Version'
-export const SOURCE_HEADER = 'X-Topology-Source'
-export const DEMO_HEADER = 'X-Topology-Demo'
+const VERSION_HEADER = 'X-Topology-Version'
+const SOURCE_HEADER = 'X-Topology-Source'
+const DEMO_HEADER = 'X-Topology-Demo'
 
 function readData(): TopologyData {
   const raw = fs.readFileSync(requireDataFile().file, 'utf-8')

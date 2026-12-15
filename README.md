@@ -10,110 +10,87 @@
 
 </div>
 
-TopoSky is a self-hosted tool for maintaining system dependencies. Before changing a service,
-you can inspect its upstream and downstream dependencies, find related business flows and teams,
-and review the evidence behind those relationships.
+**One JSON file to maintain system relationships, record their evidence, and identify candidates for review.**
 
-**You supply the map.** Maintain nodes and dependencies in JSON, edit supported fields in the UI,
-or import a Backstage catalog. Relations can carry evidence references, verdicts and confidence
-labels for human review. The public project does not automatically discover your infrastructure,
-verify dependencies against source code, or predict failures. Impact results describe reachability
-in the supplied metadata, not proof that a change will break a service.
+TopoSky is a self-hosted dependency workbench. Start with a concrete change, inspect the relationships
+around one service, read their recorded sources and verdicts, then scope the upstream/downstream nodes,
+business flows and owners to review. Your supplied metadata is the map; evidence remains a human-maintained record.
 
-Start with the fictional sample below; no database is required. The current UI is in Chinese,
-so the walkthrough includes the labels you will actually see.
-
-## Screenshots
-
-| Overview | System topology |
+| Start here | What you get |
 |---|---|
-| ![Overview](<docs/assets/screenshots/overview.png>) | ![System topology](<docs/assets/screenshots/topology.png>) |
-| **Impact analysis** | **Business process catalog** |
-| ![Impact analysis](<docs/assets/screenshots/impact.png>) | ![Business process catalog](<docs/assets/screenshots/processes.png>) |
+| [Try a fictional task](<#1-try-a-fictional-change>) | Approval engine changes its database connection → inspect a relationship → review candidate scope |
+| [Connect a minimal JSON](<#2-preview-your-first-json>) | A three-node example, validated and viewed read-only in this browser tab |
+| [Self-host your own map](<#3-self-host-a-persistent-instance>) | A private instance file, supported metadata edits and optional Git audit |
 
-These screenshots use the [fictional sample dataset](<examples/demo/topology.json>), not a real
-organisation's infrastructure. Some branding predates the current version.
+The UI is currently **Chinese**; the walkthrough uses its actual labels. No database is required.
+This workbench is on the **Unreleased branch**: the [package version](<package.json>) remains `0.1.0`,
+with no new release published. Local integration checks and browser review are recorded in the
+[acceptance report](<docs/WORKBENCH-ACCEPTANCE.md>); compatibility changes are in the [upgrade notes](<docs/UPGRADING.md>).
 
-## Quick start
+## 1. Try a fictional change
 
-Use **Node.js 22.18 or newer** and npm. Some scripts import TypeScript directly using Node's native
-type stripping; see [the package requirements](<package.json>).
+Use **Node.js 22.18 or newer** and npm. From a fresh checkout:
 
 ```bash
 git clone https://github.com/skyzhao1223/toposky.git
 cd toposky
 npm install
-npm run data:init
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open <http://127.0.0.1:3000>. `data:init` copies the fictional sample into the default,
-gitignored instance directory; it does not overwrite an existing data file. If you already have
-instance data or data-path environment variables configured, the server may use those instead.
-`npm run data:status` shows the selected source—confirm it before experimenting.
+Open <http://127.0.0.1:3000>. Without instance data or explicit data-path settings, the server reads the
+[bundled fictional sample](<examples/demo/topology.json>) as **demo / read-only**. Check the visible
+source and `npm run data:status` before experimenting. Existing data or environment settings take
+precedence; do not treat a real instance as a demo. This is a local walkthrough, not an advertised live demo.
 
-The local development server supports editing; this is not a read-only static demo.
+**Task: 审批引擎准备调整数据库连接 — the Approval engine is changing its database connection.**
 
-### Production server
+1. On the home workbench (`/`), confirm the source is **虚构数据 · 只读** and click **开始复核**
+   (Start review). The optional guide is available only for the bundled task, not lookalike user data.
+2. Select **审批引擎 → MySQL** (`approval-api → mysql`) on the graph or **关系列表**
+   (Relationship list). Read the endpoints and direction, then **展开完整依据** (Expand evidence)
+   to inspect the recorded source, verdict and contract. The sample's records are fictional.
+3. Click **查看候选范围** (View candidate scope). The **候选影响复核** page (`/impact`) explores
+   two hops initially; depth can be changed within 1–3. Review the unique-node total, directional
+   entries, alternative paths, **需复核** (Needs review) filter and weakest-edge evidence.
+4. Use **导出复核材料** (Export review material) if useful. The Markdown export is a review aid,
+   not a failure forecast, approval record or proof that every dependency was collected.
 
-```bash
-npm run build
-npm start -- --hostname 127.0.0.1
-```
+The guide can be skipped or exited. It changes only local navigation state, never topology data or
+an evidence verdict. Strong supporting paths do not cancel other pending or refuted paths.
 
-### Container
+## 2. Preview your first JSON
 
-For the default Compose mount, initialise the host's `./data` directory first:
+Open **JSON 接入** (`/connect`) and click **填入虚构样例** (Fill fictional example), or download the
+[three-node minimal example](<examples/minimal/topology.json>). You may choose a local JSON file or
+paste JSON; one input is limited to **5 MiB of UTF-8 bytes**. Choosing a file is not an upload and does
+not replace the current graph until **校验并预览** (Validate and preview) succeeds.
 
-```bash
-npm run data:init
-docker compose up --build
-```
+On success, the source becomes **file-preview / read-only**. Select a node and follow
+**查看这个节点的影响** to review the same in-memory graph.
 
-The entrypoint initializes fictional sample data only in an empty default `/data` volume; it never
-overwrites existing contents or initializes custom explicit paths. Linux bind mounts must allow UID
-1001 to write. The current image does not install Git. The npm server commands and Compose host port
-are loopback-only by default. Remote deployments still require authentication and HTTPS; do not
-expose the app or write endpoints directly. Configuration and deployment details are in
-[Engineering](<docs/ENGINEERING.md>), [Architecture](<docs/ARCHITECTURE.md>) and the
-[security policy](<SECURITY.md#data-sensitivity>).
+- Preview contents stay in the **current tab's application memory**: no upload, PUT, server write,
+  `localStorage` or `IndexedDB`. Internal client navigation retains them; refresh, tab closure or
+  a full page reload loses them. Other tabs do not share them.
+- Failed validation preserves the previous data and source. Basic shape/container guards and shared
+  business validation are **not full JSON Schema validation** or independent evidence verification.
+- File previews and demo sources cannot be saved. **丢弃预览，恢复服务器** (Discard preview and
+  restore server), or **恢复虚构样例** on a static demo, requires confirmation. Ordinary refresh
+  does not silently discard a preview. A failed server load is an explicit error with manual retry.
 
-A local read-only static demo can also be built; see [demo build instructions](<docs/ENGINEERING.md#演示构建>).
-The public demo deployment still needs verification.
+The minimal example deliberately includes `supports`, `absent` and `refutes` records.
+**`absent` means “not found by this method”; only `refutes` records contradicting evidence.**
+Even `supports` is a supplied record, not a fresh check by TopoSky.
+Follow the [getting-started guide](<docs/GETTING-STARTED.md>) for fields and storage boundaries.
 
-## Try it with the sample data
+## 3. Self-host a persistent instance
 
-After confirming that you are using the fictional sample, follow this route:
+Browser preview and server persistence are separate routes. For persistent data, keep an instance JSON
+in the gitignored default data directory or a private directory/repository outside this checkout.
+Do not place real systems, domains, teams or repositories in [public samples](<examples/demo/topology.json>),
+screenshots, issues or pull requests.
 
-1. **Inspect a dependency.** Open **系统拓扑** (System topology, `/topology`) and locate
-   **审批引擎** (Approval engine, node ID `approval-api`). Select a node to inspect its neighbourhood;
-   select a relation to see its recorded confidence and evidence. Missing evidence means review is
-   still needed, not that the relation has been disproved.
-2. **Scope a change.** Open **影响分析** (Impact analysis, `/impact`), choose **审批引擎** in the
-   system selector, and keep the depth at **2**. Review upstream/downstream nodes, affected flows,
-   processes and owners. These are candidates for investigation and notification, not a failure forecast.
-3. **Make a small edit.** Open **元数据** (Metadata, `/metadata`), switch from **字段清单**
-   (Field inventory) to **数据编辑** (Data editing), and open **系统节点** (System nodes).
-   Change an existing node's **描述** (Description) or **负责人** (Owner), then click **保存** (Save).
-4. **Confirm persistence.** Reload the page and check the edited value. Saving writes instance data
-   after validation; it does **not** necessarily create a Git commit. The default ignored instance
-   directory has no commit audit until you configure a separate data repository.
-
-Other entry points are **总览** (Overview, `/`), **业务流程** (Business processes, `/processes`)
-and **资产目录** (Assets, `/assets`). They show different views of the same metadata.
-
-The metadata editor is not a complete graph-authoring interface: relation confidence and evidence
-are currently read-only there. To add nodes or dependency relations, or to change evidence, edit
-your instance JSON, validate it, then refresh the UI. See [Use your own data](<#use-your-own-data>).
-
-## Use your own data
-
-Keep real topology separate from this code repository. A private directory or private data repository
-outside the checkout is a good starting point. Do not put real organisation data in the
-[public sample](<examples/demo/topology.json>), screenshots, issues or pull requests.
-
-From the **TopoSky repository root**, initialise a separate directory and start the app with that
-same directory selected:
+From the **TopoSky repository root**, initialize and serve the same private directory:
 
 ```bash
 TOPOLOGY_DATA_DIR=../my-topology-data npm run data:init
@@ -121,111 +98,127 @@ TOPOLOGY_DATA_DIR=../my-topology-data npm run validate
 TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
 ```
 
-The directory starts with a copy of the fictional sample. Replace it gradually with your own
-systems, deployable nodes, relations, owners and business flows. The [data model](<docs/DATA-MODEL.md>)
-and [JSON Schema](<topology.schema.json>) describe the structure; the
-[governance guide](<docs/GOVERNANCE.md>) explains evidence and review practices.
+Initialization copies the fictional example and never overwrites an existing file. Replace it deliberately
+with your own nodes, relations and business flows using the [data model](<docs/DATA-MODEL.md>) and
+[JSON Schema](<topology.schema.json>). Record locatable evidence and observation dates where available;
+review validation warnings and the [governance guidance](<docs/GOVERNANCE.md>).
 
-For dependencies, record a locatable evidence reference and a verdict when available. **`absent`
-means “not found by this method”; `refutes` means contradicting evidence was found.** Do not treat
-filled fields or high confidence labels as independent verification.
+| Input / capability | Current state |
+|---|---|
+| Local JSON file or pasted JSON | Read-only tab-memory preview; no server import |
+| Private instance JSON | Persistent server data; validate after editing |
+| Metadata UI | Supported fields editable only with a writable server source; relationship evidence/confidence are read-only |
+| Backstage catalog | Existing CLI import/export can be reused; import is a dry run unless `--apply` is supplied; review [mapping and information loss](<docs/BACKSTAGE.md>) |
+| CSV import, automatic collection/discovery, cloud synchronization | **Not implemented**; not input options today |
 
-After editing the instance JSON, validate it and inspect the selected source before refreshing:
+Other views—**系统拓扑** (`/topology`), **业务流程** (`/processes`), **资产目录** (`/assets`) and
+**元数据** (`/metadata`)—consume the same map. Environment statuses are supplied metadata, not live probes;
+business-flow views do not execute workflows.
 
-```bash
-TOPOLOGY_DATA_DIR=../my-topology-data npm run validate
-TOPOLOGY_DATA_DIR=../my-topology-data npm run data:status
-TOPOLOGY_DATA_DIR=../my-topology-data npm run report:quality
-```
+### Data source and persistence
 
-Backstage users can start from an existing catalog. Import is a dry run unless `--apply` is supplied;
-review the mapping and information loss in [Backstage interoperability](<docs/BACKSTAGE.md>) before
-applying it to instance data.
+The client exposes `source.kind` (`demo`, `server`, `file-preview`), display name, read-only state and
+Git version, plus `idle/loading/ready/error` request status. A server source is not proof of real or
+verified data; a copied sample in an instance is still fictional. Missing, corrupt or structurally invalid
+server topology returns **503**, not a healthy empty graph. A load error ends loading and requires an
+explicit retry; it must not be “repaired” by saving an empty replacement.
 
-### Data-path configuration
+`TOPOLOGY_DATA` selects one file and takes precedence over `TOPOLOGY_DATA_DIR`. Without either,
+the default instance directory is used, then a legacy read fallback or bundled demo if no default file
+exists. An explicitly configured missing path does not fall back to demo. Prefer one consistent path
+setting for data and snapshots; see [environment settings](<.env.example>). `data:init` does not load
+`.env`, so initialization examples explicitly pass the directory.
 
-`TOPOLOGY_DATA` selects a specific file; otherwise `TOPOLOGY_DATA_DIR` selects the directory containing
-`topology.json`. Without either, the default instance location is the gitignored `data/` directory.
-When no default instance exists, legacy data or the bundled sample may be used as a read fallback.
-An explicitly configured missing path is not a request to fall back to sample data. Missing, corrupt
-or structurally invalid data produces an explicit HTTP 503, not a successful empty graph.
-Check `data:status` and the selected data file when loading fails.
+After changing your instance JSON, run `npm run validate`, `npm run data:status` and
+`npm run report:quality` with the same path setting before refreshing. A successful save is not proof
+of a Git commit. Optional private Git audit and its conditional version checks are described in
+[Engineering](<docs/ENGINEERING.md>) and the [HTTP API](<docs/API.md>).
 
-See [environment settings](<.env.example>) for configuration. **`npm run data:init` does not load
-`.env` automatically**, which is why the examples pass the environment variable explicitly to initialization,
-validation and server startup.
-If `TOPOLOGY_DATA` is already set, it takes precedence over `TOPOLOGY_DATA_DIR`; clear it or make the
-settings consistent. Snapshots are stored in a `versions/` subdirectory of the selected instance store.
-
-### Optional Git audit
-
-For commit history, stop the development server with `Ctrl+C`, initialise a separate private Git
-repository in the data directory, and make an initial commit. Configure your Git identity first
-if it is not already available:
+### Production and container options
 
 ```bash
-git -C ../my-topology-data init
-git -C ../my-topology-data add -- topology.json
-git -C ../my-topology-data commit -m "chore(data): initial topology"
+npm run build
+npm start -- --hostname 127.0.0.1
+
+# Default Compose mount: initialize ./data first.
+npm run data:init
+docker compose up --build
 ```
 
-Restart with the same `TOPOLOGY_DATA_DIR` and loopback-host command above. For subsequent UI
-saves, TopoSky attempts a commit when Git is available and the data file belongs
-to a repository and is not ignored. A successful file save is not proof of a successful commit;
-check the data repository's history. Commit failure can leave the saved file unaudited.
+The container initializes fictional data only in an empty default `/data` volume; it never overwrites
+existing content or initializes explicit custom paths. Linux bind mounts must permit UID 1001 writes.
+The current runtime image has no Git installation. npm server commands and Compose host ports bind
+loopback by default. **There is no built-in authentication**: protect reads and writes with network
+restrictions, authentication and HTTPS before connecting sensitive data or exposing a remote instance.
+See [security](<SECURITY.md#data-sensitivity>) and [deployment conventions](<docs/ENGINEERING.md>).
 
-Version-based conflict checks are conditional: they require a current Git version and a client
-base version. They are **not an atomic multi-user editing guarantee**. Snapshot restore is a
-separate operation and currently bypasses save validation, version conflict checks and Git commits.
-Coordinate writers, keep backups, and validate restored data before relying on it. Read
-[Current limitations](<docs/LIMITATIONS.md>) and the [HTTP API](<docs/API.md>) before integrating writes.
+A [local read-only static demo](<docs/ENGINEERING.md#演示构建>) can also be built. It has no HTTP API;
+file-preview still works, while server saves, history and snapshots do not. Public demo deployment
+remains unverified. No tag, image publication or deployment is part of this Unreleased work.
 
-## Current limitations
+## Screenshots
 
-- **Metadata is not live monitoring.** Environment status, versions and health indicators come from
-  supplied data or static UI labels, not continuous probes. Freshness depends on your maintenance process.
-- **Evidence and impact trust are not fully aligned.** Impact trust uses relation confidence rather
-  than the shared evidence verdict interpretation. With multiple paths, the first visited path wins;
-  relation order can change a confidence result. Trust totals can also count a node in both directions.
-  Treat the displayed tiers as review hints, never a guarantee for change approval.
-- **Audit and recovery have conditions.** Default ignored instance data is saved without commit
-  history; commit failures, conditional conflict checks and snapshot restore have the limitations
-  described above. There is no complete concurrent editing or audited rollback workflow today.
-- **Access control is your responsibility.** There is no built-in authentication by default. Protect
-  the app and write endpoints before connecting sensitive data or exposing it beyond trusted users.
-- **The UI is currently Chinese.** English documentation does not imply an English interface.
+**One service, its registered dependencies, and the evidence behind each relationship.**
 
-See [Known implementation limitations](<docs/LIMITATIONS.md>) for verified behaviour, operational
-consequences and workarounds. The [governance guide](<docs/GOVERNANCE.md>) describes review policy;
-policy is not a claim that every safeguard is already enforced by code.
+![Dependency workbench with fictional data](<docs/assets/screenshots/workbench.png>)
+
+| Review candidate scope | Preview a minimal JSON |
+|---|---|
+| ![Candidate review](<docs/assets/screenshots/review-scope.png>) | ![Local JSON preview](<docs/assets/screenshots/connect.png>) |
+
+[Open the mobile relationship list](<docs/assets/screenshots/workbench-mobile.png>) ·
+[System topology view](<docs/assets/screenshots/topology.png>) · [Business process catalog](<docs/assets/screenshots/processes.png>).
+
+New workbench, candidate and connection screenshots were captured from this Unreleased runtime using
+[fictional data](<examples/demo/topology.json>). The topology/process assets are older supporting material.
+See [local acceptance and its limits](<docs/WORKBENCH-ACCEPTANCE.md>); screenshots are not an online deployment.
+
+## Current boundaries
+
+- **Review candidates, not failure predictions.** Effective path strength uses evidence verdicts and
+  confidence. Missing confidence is `doubtful`; without `supports`, strength is at most `low`;
+  `refutes` is a pending-review candidate, not an established dependency fact.
+- **Bounded multi-path exploration.** Stronger effective paths win; equal strength prefers shorter,
+  then stable IDs. Distance is the selected path length, not necessarily shortest graph distance.
+  `paths` and `reviewFlags` retain alternatives. `trust` counts unique nodes, excluding focus.
+  If `coverage.complete=false`, results are only the explored candidate lower bound.
+- **Persistence is not a multi-user transaction.** Conditional Git version checks, commit-failure
+  feedback and restore still have limitations. Restore bypasses normal topology validation and
+  does not create an audit commit. Back up independently and coordinate writers.
+- **You supply and maintain the evidence.** No automatic discovery, source-code verification or live
+  monitoring. A successful shape check or confidence label is not a certification of correctness,
+  security or legal compliance.
+
+See [limitations](<docs/LIMITATIONS.md>) for remaining gaps and [upgrade notes](<docs/UPGRADING.md>)
+for changed semantics. Local verification and hosted CI are separate: hosted CI is blocked by an
+account billing restriction, not evidence of a code-test failure or success. The
+[local acceptance record](<docs/WORKBENCH-ACCEPTANCE.md>) covers the tested working tree and remaining
+verification limits; it does not claim hosted CI or deployment success.
 
 ## Documentation
 
 | Read next | Purpose |
 |---|---|
-| [Data model](<docs/DATA-MODEL.md>) | Structure, fields, vocabularies and validation |
-| [Governance](<docs/GOVERNANCE.md>) | Evidence semantics, coverage assertions and review practices |
-| [HTTP API](<docs/API.md>) | Request/response contracts and write conditions |
-| [Known limitations](<docs/LIMITATIONS.md>) | Current implementation gaps and practical precautions |
-| [Architecture](<docs/ARCHITECTURE.md>) | Data flow, design decisions and deployment |
-| [Engineering](<docs/ENGINEERING.md>) | Commands, code structure and contributor checks |
-| [Backstage interoperability](<docs/BACKSTAGE.md>) | Catalog import/export mappings and information loss |
-| [Releasing](<docs/RELEASING.md>) | Public export and release checks |
+| [Getting started](<docs/GETTING-STARTED.md>) | Minimal JSON and exact preview/storage boundaries |
+| [Upgrade notes](<docs/UPGRADING.md>) | Unreleased behavior changes and compatibility |
+| [Data model](<docs/DATA-MODEL.md>) | Fields, vocabularies and validation |
+| [Governance](<docs/GOVERNANCE.md>) | Evidence semantics and human review |
+| [HTTP API](<docs/API.md>) | Response fields and write conditions |
+| [Limitations](<docs/LIMITATIONS.md>) | Remaining implementation and operational gaps |
+| [Engineering](<docs/ENGINEERING.md>) · [Architecture](<docs/ARCHITECTURE.md>) | Commands, development and deployment |
+| [Backstage interoperability](<docs/BACKSTAGE.md>) | Existing catalog import/export |
+| [Releasing](<docs/RELEASING.md>) | Separate, explicitly authorized release checks |
 
-Several deeper guides have Chinese bodies with English summaries. Start with the relevant topic
-rather than treating this README as a complete schema or operations manual.
+Several deeper guides have Chinese bodies with English summaries. See the [documentation index](<docs/README.md>).
 
 ## Contributing
 
 Follow [the contribution guide](<CONTRIBUTING.md>) and [engineering conventions](<AGENTS.md>).
-Useful contributions include sample-based bug reproductions, documentation corrections, tests for
-known edge cases, and improvements to evidence handling or safe persistence.
-
-Use fictional data in every public report. Report security issues privately following
-[the security policy](<SECURITY.md>), not in a public issue. Community conduct is covered by
-[the code of conduct](<CODE_OF_CONDUCT.md>); Chinese translations are available for
-[contributing](<CONTRIBUTING.zh-CN.md>), [security](<SECURITY.zh-CN.md>) and
-[conduct](<CODE_OF_CONDUCT.zh-CN.md>). Issue and pull request templates are currently in Chinese.
+Useful contributions include fictional-data reproductions, documentation corrections, edge-case tests
+and safer persistence. Use fictional data in public reports; report security issues privately via
+[the security policy](<SECURITY.md>). Community conduct is covered by [the code of conduct](<CODE_OF_CONDUCT.md>).
+Chinese translations are available for [contributing](<CONTRIBUTING.zh-CN.md>), [security](<SECURITY.zh-CN.md>)
+and [conduct](<CODE_OF_CONDUCT.zh-CN.md>). Issue and pull request templates are currently Chinese.
 
 ### Contributors
 
@@ -233,12 +226,12 @@ Use fictional data in every public report. Report security issues privately foll
 
 ## Next priorities
 
-- Align impact trust with evidence verdicts and define deterministic handling of multiple paths and cycles.
-- Improve persistence, conflict detection, snapshot restore and commit-failure feedback.
-- Add evidence-source integration examples and declared-versus-observed review reports.
-- Explore multi-instance views and read-only sharing, complete English technical guides, and verify public demo deployment.
+- Improve atomic persistence, multi-writer conflict checks, restore validation and commit-failure feedback.
+- Add automatic evidence-source integration examples and declared-versus-observed review reports.
+- Explore multi-instance views and read-only sharing; complete English technical guides and verify public demo deployment.
 
-These are directions for further work, not capabilities already available.
+These are directions, not capabilities already available. Release requirements should be proportionate
+to a personal open-source project; an organisation-specific approval process is not a default prerequisite.
 
 ## Star history
 

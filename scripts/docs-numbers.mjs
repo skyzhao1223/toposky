@@ -43,7 +43,7 @@ const S = {
   团队: new Set(data.nodes.map((n) => n.owner).filter(Boolean)).size,
   生产环境: prod.length + ' 登记 / ' + prod.filter((n) => n.environments.production.status === 'running').length + ' 运行',
   契约: withTarget + '/' + data.relations.length + ' 已定位（类型 ' + withKind + '/' + data.relations.length + '）',
-  证据: ev.withSource + ' 有来源 / ' + ev.verified + ' 已核实 / ' + ev.committable + ' 可承诺 / ' + ev.needsReview + ' 需复核',
+  证据: ev.withSource + ' 有来源 / ' + ev.verified + ' 有核实结论记录 / ' + ev.committable + ' 有强支持记录 / '  + ev.needsReview + ' 需复核',
   置信度: '高 ' + (data.relations.filter((r) => r.confidence === 'high').length) + ' · 中 ' + (data.relations.filter((r) => r.confidence === 'medium').length) + ' · 低 ' + (data.relations.filter((r) => r.confidence === 'low').length) + ' · 存疑 ' + (data.relations.filter((r) => r.confidence === 'doubtful').length),
   入口层: er.length + ' 路由 / ' + new Set(er.map((r) => r.domain).filter(Boolean)).size + ' 域名 / ' + er.filter((r) => r.nodeId).length + ' 已映射 / ' + noHttps + ' 未强制 HTTPS',
   影响面MySQL: '上游 ' + mysql.upstream + ' / 下游 ' + mysql.downstream + ' / 流程 ' + mysql.processes + ' / 仓库 ' + mysql.repos,

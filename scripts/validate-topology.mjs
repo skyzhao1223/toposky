@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { dataFile, dataDisplay, dataIsDemo } from './lib/data-file.mjs'
+import { checkTopologyShape } from '../src/lib/topologyShape.ts'
 
 // 证据口径只此一处（Node 原生可直接 import .ts），避免校验器与报告各算一套
 const { evidenceSummary } = await import(
@@ -42,8 +43,14 @@ try {
   process.exit(1)
 }
 
-if (!Array.isArray(data.nodes)) {
-  console.error('数据格式错误：缺少 nodes 数组')
+// 与浏览器 runtime validator 共用基础类型/容器/链接安全边界，非法输入不能进入业务遍历。
+const shape = checkTopologyShape(data)
+if (!shape.ok) {
+  console.log(`数据源：${dataDisplay()}${dataIsDemo() ? '（示例数据，非真实实例）' : ''}`)
+  const scannedNodes = Array.isArray(data?.nodes) ? data.nodes.length : 0
+  const scannedRelations = Array.isArray(data?.relations) ? data.relations.length : 0
+  console.error(`基础结构校验失败：扫描 ${scannedNodes} 个节点条目 / ${scannedRelations} 个关系条目；未执行业务校验。`)
+  shape.errors.forEach((error) => console.error(`   - ${error}`))
   process.exit(1)
 }
 
@@ -307,8 +314,8 @@ const evAll = evidenceSummary(rels)
 console.log(
   `拓扑元数据校验：${nodeCount} 节点 / ${relCount} 关系 / ${(data.businessFlows || []).length} 业务流 / ${procIds.size} 流程` +
     `\n                   ${sysCount} 系统 / ${ownedNodes} 个节点已归属系统` +
-    `\n                   证据：${evAll.withSource}/${relCount} 有来源标注、${evAll.verified} 已核实（${relCount ? Math.round((evAll.verified / relCount) * 100) : 0}%）` +
-    ` ——「有标注」≠「已核实」；可用于对外承诺 ${evAll.committable} 条`,
+    `\n                   证据：${evAll.withSource}/${relCount} 有来源标注、${evAll.verified} 有核实结论记录（${relCount ? Math.round((evAll.verified / relCount) * 100) : 0}%）` +
+    ` ——来源标注≠核实结论；有强支持记录 ${evAll.committable} 条（不是工具重新核验或发布保证）`,
 )
 if (warnings.length) {
   console.log(`\n⚠️  ${warnings.length} 条提醒：`)

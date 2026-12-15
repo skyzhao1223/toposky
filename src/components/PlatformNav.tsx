@@ -1,74 +1,48 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { ApartmentOutlined, DeploymentUnitOutlined, DatabaseOutlined, NodeIndexOutlined, ScheduleOutlined, ProfileOutlined, ImportOutlined, MenuOutlined, CloseOutlined, GithubOutlined } from '@ant-design/icons'
 import { normalizeRoutePath } from '../../scripts/lib/demo-path.mjs'
-import { APP_NAME, APP_NAME_EN, APP_MARK } from '@/lib/branding'
-import {
-  DashboardOutlined,
-  DeploymentUnitOutlined,
-  DatabaseOutlined,
-  AlertOutlined,
-  ScheduleOutlined,
-  ProfileOutlined,
-} from '@ant-design/icons'
+import { APP_NAME } from '@/lib/branding'
+import packageInfo from '../../package.json'
 
 const NAV_ITEMS = [
-  { href: '/', label: '总览', icon: <DashboardOutlined /> },
+  { href: '/', label: '依赖工作台', icon: <ApartmentOutlined /> },
   { href: '/topology', label: '系统拓扑', icon: <DeploymentUnitOutlined /> },
   { href: '/processes', label: '业务流程', icon: <ScheduleOutlined /> },
   { href: '/assets', label: '资产目录', icon: <DatabaseOutlined /> },
-  { href: '/impact', label: '影响分析', icon: <AlertOutlined /> },
+  { href: '/impact', label: '影响复核', icon: <NodeIndexOutlined /> },
   { href: '/metadata', label: '元数据', icon: <ProfileOutlined /> },
 ]
 
-export default function PlatformNav() {
-  const pathname = normalizeRoutePath(usePathname(), process.env.NEXT_PUBLIC_BASE_PATH || '')
+function BrandMark() {
+  return <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M7 7 24 10 17 25 7 7" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="7" cy="7" r="3.3" fill="currentColor"/><circle cx="24" cy="10" r="3.3" fill="currentColor"/><circle cx="17" cy="25" r="3.3" fill="currentColor"/></svg>
+}
 
-  return (
-    <aside className="w-56 bg-white border-r border-gray-200 flex flex-col flex-shrink-0">
-      <div className="px-5 py-5 border-b border-gray-100">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-sm font-bold">
-            {APP_MARK}
-          </div>
-          <div>
-            <div className="font-semibold text-sm text-gray-800 leading-tight">{APP_NAME}</div>
-            <div className="text-[10px] text-gray-400 mt-0.5">{APP_NAME_EN}</div>
-          </div>
-        </div>
-      </div>
-      <nav className="flex-1 py-3 px-3 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
-          const active = pathname === item.href
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-all ${
-                active
-                  ? 'bg-blue-50 text-blue-700 font-medium'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-800'
-              }`}
-            >
-              <span className={`text-[15px] ${active ? 'text-blue-600' : 'text-gray-400'}`}>{item.icon}</span>
-              <span>{item.label}</span>
-              {active && <span className="ml-auto w-1 h-4 rounded-full bg-blue-500" />}
-            </Link>
-          )
-        })}
+export default function PlatformNav() {
+  const path = normalizeRoutePath(usePathname(), process.env.NEXT_PUBLIC_BASE_PATH || '')
+  const [open, setOpen] = useState(false)
+  return <>
+    <div className="wb-mobile-brand">
+      <Link href="/" prefetch={false} className="wb-brand-mobile"><BrandMark /><strong>{APP_NAME}</strong></Link>
+      <button className="wb-menu-toggle" aria-label={open ? '关闭导航' : '打开导航'} aria-expanded={open} aria-controls="workbench-navigation" onClick={() => setOpen(!open)}>{open ? <CloseOutlined /> : <MenuOutlined />}</button>
+    </div>
+    {open && <button className="wb-nav-backdrop" aria-label="关闭导航遮罩" onClick={() => setOpen(false)} />}
+    <aside id="workbench-navigation" className={`wb-sidebar ${open ? 'is-open' : ''}`}>
+      <Link href="/" prefetch={false} className="wb-brand" onClick={() => setOpen(false)}><span className="wb-brand-mark"><BrandMark /></span><span><strong>{APP_NAME}</strong><small>系统关系与依据</small></span></Link>
+      <div className="wb-nav-section-label">工作区</div>
+      <nav aria-label="主导航">
+        {NAV_ITEMS.map(item => <Link key={item.href} href={item.href} prefetch={false} aria-current={path === item.href ? 'page' : undefined} className={`wb-nav-item ${path === item.href ? 'is-active' : ''}`} onClick={() => setOpen(false)}>{item.icon}<span>{item.label}</span>{path === item.href && <i aria-hidden="true" />}</Link>)}
       </nav>
-      <div className="px-5 py-4 border-t border-gray-100">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-green-50 border border-green-200 flex items-center justify-center">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-          </div>
-          <div>
-            <div className="text-[11px] text-gray-500 font-medium">平台正常</div>
-            <div className="text-[9px] text-gray-400">数据源 topology.json</div>
-          </div>
-        </div>
+      <div className="wb-nav-section-label wb-nav-section-gap">开始与接入</div>
+      <Link href="/connect" prefetch={false} aria-current={path === '/connect' ? 'page' : undefined} className={`wb-nav-item ${path === '/connect' ? 'is-active' : ''}`} onClick={() => setOpen(false)}><ImportOutlined /><span>接入 JSON</span>{path === '/connect' && <i aria-hidden="true" />}</Link>
+      <div className="wb-sidebar-footer">
+        <p>地图来自你维护的数据，<br />不是实时监控。</p>
+        <a href="https://github.com/skyzhao1223/toposky" target="_blank" rel="noreferrer" className="wb-repo-link"><GithubOutlined /><span>开源项目</span><span aria-hidden="true">↗</span></a>
+        <span className="wb-version">v{packageInfo.version} · 自托管</span>
       </div>
     </aside>
-  )
+  </>
 }

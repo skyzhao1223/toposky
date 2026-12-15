@@ -1,0 +1,82 @@
+{
+  "$schema": "../../topology.schema.json",
+  "_comment": "严格虚构的教学最小样例；节点、接口及证据均为人工编写，不是扫描结果，也不对应任何真实组织。",
+  "nodes": [
+    {
+      "id": "sample-entry",
+      "name": "虚构入口",
+      "description": "教学用入口节点，不对应真实服务。",
+      "category": "application",
+      "layer": "access",
+      "appType": "frontend"
+    },
+    {
+      "id": "sample-service",
+      "name": "虚构业务服务",
+      "description": "教学用业务节点，用来观察上下游影响。",
+      "category": "application",
+      "layer": "application",
+      "appType": "backend"
+    },
+    {
+      "id": "sample-records",
+      "name": "虚构记录服务",
+      "description": "教学用记录节点，不代表已部署的数据存储。",
+      "category": "application",
+      "layer": "application",
+      "appType": "backend"
+    }
+  ],
+  "relations": [
+    {
+      "id": "sample-supports",
+      "source": "sample-entry",
+      "target": "sample-service",
+      "relationType": "calls",
+      "label": "有支持记录（虚构）",
+      "scope": "node",
+      "confidence": "high",
+      "contract": { "kind": "http", "target": "/fictional/request" },
+      "evidence": {
+        "kind": "code",
+        "ref": "虚构证据：fictional-client.ts:12（并不存在）",
+        "verdict": "supports",
+        "note": "仅演示有支持记录的字段写法，未进行实际代码核验。"
+      }
+    },
+    {
+      "id": "sample-absent",
+      "source": "sample-service",
+      "target": "sample-records",
+      "relationType": "calls",
+      "label": "待查（虚构）",
+      "scope": "node",
+      "confidence": "low",
+      "contract": { "kind": "http", "target": "/fictional/records" },
+      "evidence": {
+        "kind": "config",
+        "ref": "虚构证据：教学配置清单（并不存在）",
+        "verdict": "absent",
+        "pendingData": "manual",
+        "note": "按该虚构来源未检索到支持，不等于依赖不存在。"
+      }
+    },
+    {
+      "id": "sample-refutes",
+      "source": "sample-entry",
+      "target": "sample-records",
+      "relationType": "calls",
+      "label": "有反证（虚构）",
+      "scope": "node",
+      "confidence": "doubtful",
+      "contract": { "kind": "http", "target": "/fictional/legacy", "note": "虚构教学反证：入口已不再直接调用记录服务。" },
+      "evidence": {
+        "kind": "doc",
+        "ref": "虚构证据：教学变更记录（并不存在）",
+        "verdict": "refutes",
+        "pendingData": "manual",
+        "note": "有明确反证才标 refutes；不能以没找到证据替代反证。"
+      }
+    }
+  ]
+}

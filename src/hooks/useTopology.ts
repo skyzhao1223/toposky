@@ -1,38 +1,39 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
-import type { TopologyData } from '@/types'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import {
   EMPTY_TOPOLOGY,
-  getTopologyError,
   getTopologyServerSnapshot,
   getTopologySnapshot,
   loadTopology,
+  loadTopologyPreview,
+  resetTopologyPreview,
   subscribeTopology,
 } from '@/services/topology'
 
 /**
- * 订阅共享的拓扑数据。首次挂载时按需加载，之后跨页面复用缓存。
- * data 始终有值（加载中为空数据），用 loading 判断。
+ * 订阅共享拓扑与来源/请求状态。失败是终态，只有 refresh 才明确重试。
+ * /connect 可设置 autoLoad:false，选择/粘贴 JSON 时不自动请求服务器。
+ * data 始终为对象；source.readonly 同时覆盖静态 demo 与本地 file-preview。
  */
-export function useTopology(): {
-  data: TopologyData
-  loading: boolean
-  error: string | null
-  refresh: () => void
-} {
+export function useTopology(options: { autoLoad?: boolean } = {}) {
+  const autoLoad = options.autoLoad !== false
   const snapshot = useSyncExternalStore(subscribeTopology, getTopologySnapshot, getTopologyServerSnapshot)
 
   useEffect(() => {
-    if (!snapshot) loadTopology().catch(() => {})
-  }, [snapshot])
+    if (autoLoad && snapshot.status === 'idle') loadTopology().catch(() => {})
+  }, [autoLoad, snapshot.status])
+
+  const refresh = useCallback(() => { loadTopology(true).catch(() => {}) }, [])
 
   return {
-    data: snapshot || EMPTY_TOPOLOGY,
-    loading: !snapshot,
-    error: getTopologyError(),
-    refresh: () => {
-      loadTopology(true).catch(() => {})
-    },
+    data: snapshot.data || EMPTY_TOPOLOGY,
+    loading: snapshot.loading || (autoLoad && snapshot.status === 'idle'),
+    error: snapshot.error,
+    source: snapshot.source,
+    status: snapshot.status,
+    refresh,
+    loadPreview: loadTopologyPreview,
+    resetPreview: resetTopologyPreview,
   }
 }

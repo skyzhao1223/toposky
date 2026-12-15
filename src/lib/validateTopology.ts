@@ -1,4 +1,4 @@
-import type { TopologyData } from '@/types'
+import { checkTopologyShape } from './topologyShape.ts'
 import { evidenceSummary } from '@/lib/evidence'
 import { PENDING_DATA_LABELS } from '@/types'
 import {
@@ -27,13 +27,12 @@ export interface ValidationResult {
  * 校验拓扑数据的引用完整性与基本 schema。
  * 用于保存前拦截脏数据（悬空节点/流程/域 id 等）。
  */
-export function validateTopology(data: TopologyData): ValidationResult {
+export function validateTopology(input: unknown): ValidationResult {
+  const shape = checkTopologyShape(input)
+  if (!shape.ok) return { ok: false, errors: shape.errors, warnings: [] }
+  const data = shape.data
   const errors: string[] = []
   const warnings: string[] = []
-
-  if (!data || !Array.isArray(data.nodes)) {
-    return { ok: false, errors: ['数据格式错误：缺少 nodes 数组'], warnings }
-  }
 
   const blIds = new Set(Object.keys(buildBusinessLineMaps(data).labels))
   const validStatuses = new Set(Object.keys(STATUS_LABELS))
@@ -130,7 +129,7 @@ export function validateTopology(data: TopologyData): ValidationResult {
     else if (relationIds.has(r.id)) errors.push(`关系 id 重复：${r.id}`)
     else relationIds.add(r.id)
 
-    if (r.relationType && !validRelationTypes.has(r.relationType)) {
+    if (!validRelationTypes.has(r.relationType)) {
       errors.push(`relations[${i}]（${r.id}）relationType 非法：${r.relationType}`)
     }
     if (r.contract?.kind && !validContractKinds.has(r.contract.kind)) {

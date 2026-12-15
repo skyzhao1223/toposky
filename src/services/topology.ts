@@ -1,107 +1,142 @@
 import type { TopologyData } from '@/types'
-import { DEMO_MODE } from '@/lib/demoMode'
+import { DEMO_MODE } from '../lib/demoMode.ts'
+import { parseTopologyPreview } from '../lib/onboarding.ts'
+import type { PreviewResult } from '../lib/onboarding.ts'
 
-/**
- * 拓扑数据共享层（单例缓存 + 订阅）。
- * - 多个页面共用同一份数据，避免各自重复拉取全量 JSON
- * - 并发请求去重；保存后写回缓存并通知订阅者
- * - 用 useTopology() 消费（见 src/hooks/useTopology.ts）
- */
+/** 共享的浏览器内存缓存。数据、来源与请求状态属于同一个稳定 external-store 快照。 */
+export interface TopologySourceMetadata {
+  kind: 'demo' | 'server' | 'file-preview'
+  display: string
+  readonly: boolean
+  /** 缺失 header/保存版本时明确置 null，绝不沿用上一次的乐观锁版本。 */
+  version: string | null
+}
 
-const EMPTY: TopologyData = { nodes: [], relations: [] }
+export interface TopologySnapshot {
+  data: TopologyData | null
+  loading: boolean
+  error: string | null
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  source: TopologySourceMetadata
+}
 
-let cache: TopologyData | null = null
+export const EMPTY_TOPOLOGY: TopologyData = { nodes: [], relations: [] }
+const defaultSource = (): TopologySourceMetadata => ({
+  kind: DEMO_MODE ? 'demo' : 'server',
+  display: DEMO_MODE ? '内置虚构样例' : '服务器拓扑',
+  readonly: DEMO_MODE,
+  version: null,
+})
+const SERVER_SNAPSHOT: TopologySnapshot = {
+  data: null, loading: false, error: null, status: 'idle', source: defaultSource(),
+}
+let snapshot = SERVER_SNAPSHOT
 let inflight: Promise<TopologyData> | null = null
-let lastError: string | null = null
-let version: string | null = null
+let generation = 0
 const listeners = new Set<() => void>()
 
-function emit() {
-  listeners.forEach((l) => l())
+function publish(next: TopologySnapshot) {
+  snapshot = next
+  listeners.forEach((listener) => listener())
 }
 
 export function subscribeTopology(listener: () => void): () => void {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
-export function getTopologySnapshot(): TopologyData | null {
-  return cache
-}
+export function getTopologySnapshot(): TopologySnapshot { return snapshot }
+export function getTopologyServerSnapshot(): TopologySnapshot { return SERVER_SNAPSHOT }
+export function getTopologyError(): string | null { return snapshot.error }
+export function getTopologyVersion(): string | null { return snapshot.source.version }
 
-export function getTopologyServerSnapshot(): TopologyData | null {
-  return null
-}
-
-export function getTopologyError(): string | null {
-  return lastError
-}
-
-/** 当前数据版本（本地 git commit hash；乐观锁用） */
-export function getTopologyVersion(): string | null {
-  return version
-}
-
-export const EMPTY_TOPOLOGY = EMPTY
-
-/** 加载拓扑数据（默认走缓存；force=true 强制刷新） */
+/**
+ * 默认复用数据/并发请求；错误后不会隐式循环重试，force=true 才明确重试。
+ * file-preview 即使 force=true 也不联网、不丢弃，恢复来源必须调用 resetTopologyPreview。
+ */
 export async function loadTopology(force = false): Promise<TopologyData> {
-  if (cache && !force) return cache
-  if (DEMO_MODE) {
-    // 静态演示：数据随构建打包，不请求 /api/topology
-    const mod = (await import('../../examples/demo/topology.json')) as unknown as
-      | { default?: TopologyData }
-      | TopologyData
-    const d = ((mod as { default?: TopologyData }).default ?? mod) as TopologyData
-    cache = d
-    lastError = null
-    emit()
-    return d
-  }
-  if (inflight && !force) return inflight
-  inflight = fetch('/api/topology')
-    .then((res) => {
-      if (!res.ok) throw new Error(`加载拓扑数据失败: ${res.status}`)
-      const v = res.headers.get('X-Topology-Version')
-      if (v) version = v
-      return res.json() as Promise<TopologyData>
-    })
-    .then((d) => {
-      cache = d
-      lastError = null
+  if (snapshot.source.kind === 'file-preview' && snapshot.data) return snapshot.data
+  if (inflight) return inflight
+  if (!force && snapshot.status === 'error') throw new Error(snapshot.error || '加载拓扑数据失败')
+  if (!force && snapshot.data) return snapshot.data
+
+  const requestGeneration = ++generation
+  publish({ ...snapshot, loading: true, error: null, status: 'loading' })
+  // Promise microtask 保证 publish 后、请求开始前已设置 inflight，便于跨页面并发去重。
+  const request = Promise.resolve().then(async () => {
+    let data: TopologyData
+    let source: TopologySourceMetadata
+    if (DEMO_MODE) {
+      const mod = (await import('../../examples/demo/topology.json')) as unknown as
+        | { default?: TopologyData } | TopologyData
+      data = ((mod as { default?: TopologyData }).default ?? mod) as TopologyData
+      source = defaultSource()
+    } else {
+      const response = await fetch('/api/topology')
+      if (!response.ok) throw new Error(`加载拓扑数据失败：HTTP ${response.status}；请检查服务器数据配置或使用本地预览。`)
+      data = await response.json() as TopologyData
+      const isDemo = response.headers.get('X-Topology-Demo') === '1'
+      source = {
+        kind: isDemo ? 'demo' : 'server',
+        display: response.headers.get('X-Topology-Source') || (isDemo ? '内置虚构样例' : '服务器拓扑'),
+        readonly: isDemo,
+        version: response.headers.get('X-Topology-Version') || null,
+      }
+    }
+    if (generation === requestGeneration) {
       inflight = null
-      emit()
-      return d
-    })
-    .catch((e: unknown) => {
+      publish({ data, source, loading: false, error: null, status: 'ready' })
+    }
+    return data
+  }).catch((error: unknown) => {
+    if (generation === requestGeneration) {
       inflight = null
-      lastError = e instanceof Error ? e.message : String(e)
-      emit()
-      throw e
-    })
-  return inflight
+      publish({ ...snapshot, loading: false, status: 'error', error: error instanceof Error ? error.message : String(error) })
+    }
+    throw error
+  })
+  inflight = request
+  return request
 }
 
-/** 直接写入缓存（保存成功后调用，通知所有订阅页刷新） */
-export function setTopology(data: TopologyData) {
-  cache = data
-  lastError = null
-  emit()
-}
-
-/** 清空缓存，下次访问重新拉取 */
-export function invalidateTopology() {
-  cache = null
+/** JSON 通过唯一校验器后原子替换缓存；失败时快照/原数据完全不变。没有网络或持久化副作用。 */
+export function loadTopologyPreview(text: string, display = '粘贴的 JSON'): PreviewResult {
+  const result = parseTopologyPreview(text)
+  if (!result.ok) return result
+  generation += 1 // 较早的 GET/保存结果不允许覆盖用户新预览。
   inflight = null
-  emit()
+  publish({
+    data: result.data, loading: false, error: null, status: 'ready',
+    source: { kind: 'file-preview', display: display.trim() || '本地 JSON', readonly: true, version: null },
+  })
+  return result
+}
+
+/** 调用方必须先确认；只恢复配置好的服务器/静态演示来源，不把预览发送给服务器。 */
+export async function resetTopologyPreview(options: { confirmed: boolean }): Promise<TopologyData> {
+  if (!options.confirmed) throw new Error('请先确认丢弃本次浏览器内存预览。')
+  generation += 1
+  inflight = null
+  publish({ data: null, loading: false, error: null, status: 'idle', source: defaultSource() })
+  return loadTopology(true)
+}
+
+/** 兼容保存调用方；只更新可写服务器来源，不能绕过本地预览/演示的只读边界。 */
+export function setTopology(data: TopologyData) {
+  if (snapshot.source.readonly) return
+  publish({ ...snapshot, data, loading: false, error: null, status: 'ready' })
+}
+
+/** 清除服务器缓存；本地预览必须通过显式确认的 resetTopologyPreview 丢弃。 */
+export function invalidateTopology() {
+  if (snapshot.source.kind === 'file-preview') return
+  generation += 1
+  inflight = null
+  publish({ data: null, loading: false, error: null, status: 'idle', source: defaultSource() })
 }
 
 /** 兼容旧调用方 */
-export async function fetchTopology(force = false): Promise<TopologyData> {
-  return loadTopology(force)
-}
+export async function fetchTopology(force = false): Promise<TopologyData> { return loadTopology(force) }
 
 export interface SaveResult {
   success: boolean
@@ -122,24 +157,27 @@ export interface SaveOptions {
 }
 
 export async function saveTopology(data: TopologyData, opts?: SaveOptions): Promise<SaveResult> {
-  if (DEMO_MODE) {
-    return { success: false, error: '演示模式为只读：请在本地运行 npm run dev 后编辑。' }
+  if (snapshot.source.kind === 'file-preview') {
+    return { success: false, error: '本地 JSON 仅在本次浏览器内存中只读预览，不能保存到服务器；请确认恢复服务器数据后再编辑。' }
   }
-  const res = await fetch('/api/topology', {
+  if (DEMO_MODE || snapshot.source.readonly) {
+    return { success: false, error: '虚构样例为只读：请配置本地实例数据后再编辑。' }
+  }
+  const saveGeneration = generation
+  const response = await fetch('/api/topology', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      data,
-      author: opts?.author,
-      email: opts?.email,
-      message: opts?.message,
-      baseVersion: version,
+      data, author: opts?.author, email: opts?.email, message: opts?.message,
+      baseVersion: snapshot.source.version,
     }),
   })
-  const json = (await res.json()) as SaveResult
-  if (json.success) {
-    setTopology(data)
-    if (json.version) version = json.version
+  const json = await response.json() as SaveResult
+  if (json.success && generation === saveGeneration) {
+    publish({
+      data, loading: false, error: null, status: 'ready',
+      source: { ...snapshot.source, version: json.version || null },
+    })
   }
   return json
 }

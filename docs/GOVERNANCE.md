@@ -116,3 +116,13 @@
 | 口径冲突 | `supports` 但 `doubtful`、`refutes` 但高置信 等矛盾数（应为 0） |
 
 这些指标由 `npm run report:quality` 与 `npm run validate` 输出，避免手抄导致口径漂移。
+
+## 八、本轮证据与影响面语义修复（替代第五节的旧实现描述）
+
+- **录入强度不等于有效强度**：`evidence.ts` 导出唯一的 `effectiveConfidence`。缺 `confidence` 视为未评估 `doubtful`；`supports` 保留录入强度，不能自动升级；缺证据、只有来源未录入结论、`weak`、`absent` 的有效强度最高为 `low`；`refutes` 一律为 `doubtful`。这几类状态分别保留为 `missing`、`unverified`、`weak`、`absent`、`refutes`，不会由无证据推导反证。
+- **记录不等于新核验**：`verified` 只表示录入了 `verdict`，`supported` 表示沿途全是 `supports` 记录；工具不扫描代码或自动证明记录准确。兼容字段 `committable` 要求每条边都是 `high + supports`，它不是发布保证。`hasLocator` 单独表明是否每条边提供非空 `ref`；缺出处仍显式展示，不擅自改变旧数据的 `high + supports` 契约。
+- **路径口径共用**：影响路径 `confidence` 取每条边的有效强度之最弱一环；并列最弱边取稳定关系 ID 最小者。反证路径可留在候选范围中，但必须标 `refuted`、`needsReview`，不作为已确认依赖事实。`evidenceState` 是整条路径最需复核的状态，不一定属于有效强度最弱的那条边。
+- **多路径确定性**：深度固定归一化到 1–3。按有效强度降序、同强度短路径优先、再按关系 ID 序列稳定排序选代表；`depth`/API 兼容 `distance` 是代表路径长度，而不保证是图上最短距离。`paths` 保留其他已探索路径的独立注解，不能把弱路径的标签、最弱边或反证混入强代表路径。节点 `needsReview`/`reviewFlags` 聚合所有已探索路径；有强支持路径和反证路径同时存在时显示冲突，而不是默默核销其中一条。
+- **去重与合法节点**：每条路径不重复节点，跳过自环与回到已走节点的边。悬空端点不参与传播，并计入 `coverage.ignoredDanglingRelations`。无效分析对象返回 `validFocus=false` 空集合（API 返回 404）；合法孤立对象只包含自身。`trust` 按上、下游唯一节点的最佳路径计一次，排除分析对象，分层和等于 `summary.total`；上下游方向条目可以重叠，不能相加代替总数。
+- **完整性有上限**：默认每方向最多探索 10,000 条简单候选路径，可在纯函数第四参数 `maxPaths` 降低上限，不能提高。先稳定排序再探索，所以完整与截断结果都不受节点、关系数组顺序影响。`coverage` 返回探索条数、每方向上限与 `complete`；达到上限但仍有未探索路径时，`complete=false` 并加 `exploration-incomplete` 复核标记。此时结果只是已探索候选下界，代表路径也是已探索路径中的最佳者，不能声称范围全量或根据未出现节点判断无依赖。即使 `complete=true`，也只说明当前图谱及深度内的探索完整，不说明外部依赖采集完整。
+- 页面、API 和 Node 脚本复用同一实现；Node ≥22.18 可直接导入 `.ts`，共享库使用显式 `.ts` 运行时导入与 `noEmit + allowImportingTsExtensions` 配置。API 保留 `distance`/`via` 等旧字段，并输出有效 `confidence`、`weakestRelationId`、路径状态、复核标记和完整性；500 错误不返回本地文件路径或解析异常原文。

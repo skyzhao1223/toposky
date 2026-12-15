@@ -2,10 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
-export const DEMO_ROUTES = ['/', '/topology', '/processes', '/assets', '/impact', '/metadata', '/flows']
+export const DEMO_ROUTES = ['/', '/topology', '/processes', '/assets', '/impact', '/metadata', '/flows', '/connect']
 const SOURCE_FILES = [
   'package.json', 'package-lock.json', 'next.config.js', 'tsconfig.json', 'postcss.config.js',
-  'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'examples/demo/topology.json',
+  'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'examples/demo/topology.json', 'examples/minimal/topology.json',
   'scripts/lib/demo-path.mjs', 'scripts/third-party-notices.mjs',
 ]
 const PUBLIC_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json', '.md', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.otf', '.txt'])

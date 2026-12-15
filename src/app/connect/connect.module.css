@@ -1,0 +1,21 @@
+.connectHeader { margin-bottom: 18px; }
+.boundary { padding: 16px; }
+.inputPanel { color: var(--wb-text); }
+.inputPanel :global(.ant-typography-secondary) { color: var(--wb-muted); }
+@media (max-width: 680px) {
+  .connectHeader { margin-bottom: 12px; gap: 10px; }
+  .connectHeader :global(.wb-kicker) { display: none; }
+  .connectHeader :global(.wb-title) { font-size: 22px; }
+  .connectHeader :global(.wb-description) { font-size: 13px; margin-top: 6px; line-height: 1.6; }
+  .connectHeader :global(.ant-space) { width: auto; gap: 8px !important; }
+  .connectHeader :global(.ant-btn) { font-size: 12px; padding-inline: 10px; }
+  .boundary { padding: 12px; margin-bottom: 12px; }
+  .boundary :global(.ant-alert) { padding: 10px 12px; }
+  .boundary :global(.ant-alert-description) { font-size: 13px; line-height: 1.6; }
+  .boundary :global(.ant-alert-title) { font-size: 14px; }
+  .boundary :global(.wb-storage-details) { font-size: 12px; margin-top: 5px; }
+  .inputPanel { padding: 14px; }
+  .inputPanel :global(h3.ant-typography) { font-size: 17px; margin-bottom: 10px; }
+  .inputPanel :global(.ant-typography-secondary) { font-size: 13px; }
+  .inputPanel :global(.ant-tabs-nav) { margin-bottom: 12px; }
+}

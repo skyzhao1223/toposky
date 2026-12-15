@@ -4,6 +4,7 @@ import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import './globals.css'
 import PlatformNav from '@/components/PlatformNav'
+import WorkbenchHeader from '@/components/WorkbenchHeader'
 import { APP_NAME, APP_DESCRIPTION } from '@/lib/branding'
 
 export const metadata: Metadata = {
@@ -21,20 +22,30 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             theme={{
               token: {
                 colorPrimary: '#2563eb',
-                colorBgLayout: '#f6f7f9',
+                colorBgLayout: '#f3f6fb',
                 colorBgContainer: '#ffffff',
-                borderRadius: 8,
+                colorText: '#16243a',
+                colorTextSecondary: '#53657d',
+                colorBorder: '#dce4ef',
+                fontSize: 14,
+                borderRadius: 10,
+                controlHeight: 40,
                 fontFamily: "-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif",
               },
               components: {
                 Card: { paddingLG: 20 },
-                Table: { headerBg: '#fafbfc', headerColor: '#6b7280', fontSize: 13 },
+                Table: { headerBg: '#f4f7fc', headerColor: '#53657d', fontSize: 14 },
+                Button: { fontWeight: 500 },
+                Tabs: { horizontalItemGutter: 24 },
               },
             }}
           >
-            <div className="flex h-screen">
+            <div className="wb-shell">
               <PlatformNav />
-              <main className="flex-1 min-w-0 overflow-hidden bg-[#f6f7f9]">{children}</main>
+              <div className="wb-main-column">
+                <WorkbenchHeader />
+                <main className="wb-content" id="main-content">{children}</main>
+              </div>
             </div>
           </ConfigProvider>
         </AntdRegistry>
