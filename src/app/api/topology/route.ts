@@ -4,6 +4,7 @@ import { TopologyData } from '@/types'
 import { validateTopology } from '@/lib/validateTopology'
 import { commitData, currentVersion } from '@/lib/gitStore'
 import { ensureWritableDataFile, requireDataFile } from '@/lib/dataPath'
+import { MAX_TOPOLOGY_BYTES } from '@/lib/onboarding'
 
 const VERSION_HEADER = 'X-Topology-Version'
 const SOURCE_HEADER = 'X-Topology-Source'
@@ -49,8 +50,33 @@ interface PutBody {
 }
 
 export async function PUT(request: Request) {
+  let body: TopologyData | PutBody
   try {
-    const body = (await request.json()) as TopologyData | PutBody
+    // 服务端必须有体量上限：客户端 5 MiB 检查只是体验，不是边界
+    const declared = Number(request.headers.get('content-length') || 0)
+    if (declared > MAX_TOPOLOGY_BYTES) {
+      return NextResponse.json(
+        { success: false, error: '请求体超过 5 MiB 上限', code: 'TOPOLOGY_TOO_LARGE' },
+        { status: 413 },
+      )
+    }
+    const text = await request.text()
+    if (new TextEncoder().encode(text).byteLength > MAX_TOPOLOGY_BYTES) {
+      return NextResponse.json(
+        { success: false, error: '请求体超过 5 MiB 上限', code: 'TOPOLOGY_TOO_LARGE' },
+        { status: 413 },
+      )
+    }
+    body = JSON.parse(text) as TopologyData | PutBody
+  } catch {
+    // 解析失败是客户端问题，但不回传解析器原文（可能包含数据片段）
+    return NextResponse.json(
+      { success: false, error: '请求体不是合法 JSON', code: 'TOPOLOGY_BODY_INVALID' },
+      { status: 400 },
+    )
+  }
+
+  try {
     // 兼容旧格式（直接是数据）与新格式（带 author/message/baseVersion）
     const legacy = !body || Array.isArray((body as TopologyData).nodes)
     const data: TopologyData = legacy ? (body as TopologyData) : (body as PutBody).data!
@@ -93,7 +119,11 @@ export async function PUT(request: Request) {
       commitSkipped: commit.skipped,
     })
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'Unknown error'
-    return NextResponse.json({ success: false, error: msg }, { status: 400 })
+    // 写盘失败（EACCES/ENOSPC 等）是服务器故障，不能假装成客户端 400，也不能回传绝对路径
+    console.error('保存拓扑失败', e)
+    return NextResponse.json(
+      { success: false, error: '保存失败：服务端无法写入数据文件，请检查实例目录权限与磁盘空间。', code: 'TOPOLOGY_WRITE_FAILED' },
+      { status: 500 },
+    )
   }
 }

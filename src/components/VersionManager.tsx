@@ -426,7 +426,7 @@ export default function VersionManager({ open, onClose, hasChanges, onRestore }:
             )}
 
             {diffData.summary === '无变更' && (
-              <Empty description="两个版本完全一致" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description="节点、关系与其余集合均无差异" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             )}
           </div>
         ) : null}

@@ -289,3 +289,26 @@ test('证据统计对原型键免疫：byPending/byKind 只累加数字，不返
   for (const n of Object.values(sum.byKind)) assert.equal(typeof n, 'number')
   assert.equal(Object.getPrototypeOf(sum.byPending), null)
 })
+
+test('runtime 与 CLI 口径一致：业务线词表与 entryRoutes 引用同一套判定', () => {
+  // 未声明 businessLines 时两端都回退内置词表；词表外的值两端都报错
+  const value = minimal()
+  delete value.businessLines
+  value.nodes[0].businessLine = 'not-a-real-line'
+  const runtime = validateTopology(value)
+  const cli = runValidate(value, 'parity-business-line')
+  assert.equal(runtime.ok, false)
+  assert.equal(cli.status, 1)
+  assert.match(runtime.errors.join('\n'), /businessLine 不在业务线注册表/)
+  assert.match(cli.output, /businessLine 不在注册表/)
+
+  // entryRoutes 悬空 nodeId：两端都要拦住，不能只由 CI 或只由保存拦截
+  const routes = minimal()
+  routes.entryRoutes = [{ domain: 'example.com', path: '/x', env: 'prod', nodeId: 'ghost-node' }]
+  const runtime2 = validateTopology(routes)
+  const cli2 = runValidate(routes, 'parity-entry-route')
+  assert.equal(runtime2.ok, false)
+  assert.equal(cli2.status, 1)
+  assert.match(runtime2.errors.join('\n'), /nodeId 悬空/)
+  assert.match(cli2.output, /nodeId 悬空/)
+})

@@ -15,10 +15,10 @@ TopoSky 的证据状态、业务流程等信息也不能通过这套映射完整
 
 ```bash
 # 导出为 Backstage 目录（一个多文档 YAML）
-npm run backstage:export -- --out ./out/backstage
+npm run backstage:export -- --out ./backstage-export
 
 # 从 Backstage 导入（默认 dry-run，只打印将新增/未解析的内容）
-npm run backstage:import -- --file ./out/backstage/catalog-info.yaml
+npm run backstage:import -- --file ./backstage-export/catalog-info.yaml
 npm run backstage:import -- --file ./catalog/ --apply     # 加 --apply 才落盘
 ```
 

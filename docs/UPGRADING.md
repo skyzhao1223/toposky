@@ -11,7 +11,7 @@
 
 [package.json](<../package.json>) 的版本仍是 `0.1.0`。[CHANGELOG](<../CHANGELOG.md>) 将本轮变更记录在 **Unreleased**；没有新版本、tag、镜像或部署。下面描述当前分支契约，不表示旧的 `0.1.0` 发布物已包含修复。
 
-**本地验收已记录。** 工程门禁、隔离生产构建、根路径与 `/toposky` 静态 demo、真实浏览器任务、独立视觉/UX 评审与修正复验见[验收报告](<WORKBENCH-ACCEPTANCE.md>)。具体覆盖范围与工具限制以报告为准；reset 的独立实走不改写早先未完成的过程 helper 报告，CSS 阅读放大不是浏览器原生缩放。不要在各文档重复固定测试总数。托管 CI 仍受账户 billing 限制，单列为未完成的远端验证，而不是代码测试失败或“全部 CI 成功”。
+**本地验收已记录。** 工程门禁、隔离生产构建、根路径与 `/toposky` 静态 demo、真实浏览器任务、独立视觉/UX 评审与修正复验见[验收报告](<WORKBENCH-ACCEPTANCE.md>)。具体覆盖范围与工具限制以报告为准；reset 的独立实走不改写早先未完成的过程 helper 报告，CSS 阅读放大不是浏览器原生缩放。不要在各文档重复固定测试总数。远端 CI、Docker 冒烟与 Pages 演示构建已在当前 `main` 提交通过，与本地门禁分别记录。
 
 保留 GitHub banner 和旧专题素材，新增本轮真实运行的虚构工作台、手机、候选范围与接入截图；素材与本地验收边界见[验收报告](<WORKBENCH-ACCEPTANCE.md#展示素材>)。本地预览不等于在线 demo 已上线。
 
@@ -114,4 +114,4 @@ npm run check:demo -- --base-path /toposky
 
 上面是复验命令清单；已执行的本地工程、构建与浏览器结果由[验收报告](<WORKBENCH-ACCEPTANCE.md>)统一记录。本次文档状态同步仅检查 Markdown 本地链接目标与指定文档 diff，未另行读取真实实例、跑全量测试/build、安装、提交或推送。
 
-[Release workflow](<../.github/workflows/release.yml>) 在推送 `v*` tag 时会自动校验、推送 GHCR 镜像并创建 GitHub Release。**本轮绝不发 tag、镜像或部署。** 后续发布需另外明确授权，并按[发布文档](<RELEASING.md>)核对本地与远端结果；CI billing 锁、构建通过、浏览器验收及线上可用性必须分别报告。
+[Release workflow](<../.github/workflows/release.yml>) 在推送 `v*` tag 时会自动校验、推送 GHCR 镜像并创建 GitHub Release。**本轮绝不发 tag、镜像或部署。** 后续发布需另外明确授权，并按[发布文档](<RELEASING.md>)核对本地与远端结果；构建通过、浏览器验收及线上可用性必须分别报告。

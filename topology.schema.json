@@ -80,12 +80,12 @@
   "definitions": {
     "node": {
       "type": "object",
-      "required": ["id", "name", "description", "category"],
+      "required": ["id", "name", "description"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
-        "category": { "type": "string", "description": "兼容字段；新数据请用 layer", "enum": ["platform", "middleware", "application", "infrastructure", "external"] },
+        "category": { "type": "string", "description": "兼容字段（deprecated）；新数据请用 layer", "enum": ["access", "platform", "middleware", "application", "infrastructure", "external"] },
         "layer": { "type": "string", "enum": ["access", "application", "platform", "middleware", "infrastructure", "external"] },
         "appType": { "type": "string", "enum": ["frontend", "backend", "bff", "fullstack"] },
         "businessLine": { "type": "string" },

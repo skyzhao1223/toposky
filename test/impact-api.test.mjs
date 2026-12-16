@@ -208,3 +208,17 @@ test('GET 损坏JSON返回安全500，不回传文件内容/解析器消息', as
   assert.ok(!JSON.stringify(body).includes('private-json-content-marker'))
   assert.ok(!JSON.stringify(body).includes('SyntaxError'))
 })
+
+test('可解析但结构非法的数据返回 503（与 GET /api/topology 同语义），并带数据版本', async (t) => {
+  // 缺 nodes 数组：computeImpact 直接崩溃的旧路径，不能让客户端拿到 500 以为是服务器故障
+  fixture(t, { relations: [], businessFlows: [] })
+  const broken = await GET(request('id=a&depth=2'))
+  assert.equal(broken.status, 503)
+  assert.equal((await broken.json()).code, 'TOPOLOGY_DATA_UNAVAILABLE')
+
+  // 合法数据要能回答「结果基于哪一版」
+  fixture(t, data)
+  const ok = await GET(request('id=a&depth=2'))
+  assert.equal(ok.status, 200)
+  assert.match((await ok.json()).dataVersion, /^(fs:[0-9a-f]{16}|[0-9a-f]{40})$/)
+})

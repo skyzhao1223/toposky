@@ -35,7 +35,7 @@ Use **Node.js 22.18 or newer** and npm. From a fresh checkout:
 git clone https://github.com/skyzhao1223/toposky.git
 cd toposky
 npm install
-npm run dev -- --hostname 127.0.0.1
+npm run dev
 ```
 
 Open <http://127.0.0.1:3000>. Without instance data or explicit data-path settings, the server reads the
@@ -95,7 +95,7 @@ From the **TopoSky repository root**, initialize and serve the same private dire
 ```bash
 TOPOLOGY_DATA_DIR=../my-topology-data npm run data:init
 TOPOLOGY_DATA_DIR=../my-topology-data npm run validate
-TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
+TOPOLOGY_DATA_DIR=../my-topology-data npm run dev
 ```
 
 Initialization copies the fictional example and never overwrites an existing file. Replace it deliberately
@@ -138,7 +138,7 @@ of a Git commit. Optional private Git audit and its conditional version checks a
 
 ```bash
 npm run build
-npm start -- --hostname 127.0.0.1
+npm start
 
 # Default Compose mount: initialize ./data first.
 npm run data:init
@@ -190,10 +190,11 @@ See [local acceptance and its limits](<docs/WORKBENCH-ACCEPTANCE.md>); screensho
   security or legal compliance.
 
 See [limitations](<docs/LIMITATIONS.md>) for remaining gaps and [upgrade notes](<docs/UPGRADING.md>)
-for changed semantics. Local verification and hosted CI are separate: hosted CI is blocked by an
-account billing restriction, not evidence of a code-test failure or success. The
-[local acceptance record](<docs/WORKBENCH-ACCEPTANCE.md>) covers the tested working tree and remaining
-verification limits; it does not claim hosted CI or deployment success.
+for changed semantics. Local verification and hosted CI are recorded separately: the current `main`
+commit has passed the hosted CI workflow (secret scan, validation and tests, production build), the
+Docker build plus smoke test, and the Pages demo build. Passing CI is evidence about this repository,
+not a correctness, security or deployment guarantee. The
+[local acceptance record](<docs/WORKBENCH-ACCEPTANCE.md>) covers tested scope and remaining limits.
 
 ## Documentation
 

@@ -37,7 +37,7 @@ npm run data:init && docker compose up --build  # 默认 ./data 先初始化，�
   ```bash
   TOPOLOGY_DATA_DIR=../my-topology-data npm run data:init
   TOPOLOGY_DATA_DIR=../my-topology-data npm run validate
-  TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
+  TOPOLOGY_DATA_DIR=../my-topology-data npm run dev
   ```
 
 - 初始化示例不会覆盖已有文件；替换为真实数据前先备份，新增字段和关系遵循[数据模型](DATA-MODEL.md)。关系的证据与可信度在元数据页目前只读，需要通过实例 JSON 或外部导入维护。
@@ -108,7 +108,7 @@ npm run serve:demo
 4. 记下提交前 HEAD SHA，跑完再确认一次，避免「校验结论被并发写入作废」；
 5. 提交信息用 `type(scope): 摘要`（`feat` / `fix` / `refactor` / `docs` / `test` / `chore`），正文写清动机与验证方式。
 
-本轮 Unreleased 的本地工程门禁、隔离生产/静态 demo 构建、真实浏览器任务、独立视觉与 UX 评审及修正复验已写入[验收报告](<WORKBENCH-ACCEPTANCE.md>)。覆盖范围和残余限制以该报告为准，包括 reset 过程 helper 与独立实走结果的区别，以及 CSS 阅读放大不等于浏览器原生缩放。验收记录应明确实际工作树、虚构数据来源和各命令状态；Markdown 链接静态检查或 `git diff --check` 不能替代功能验收。托管 CI 仍受账户 billing 限制，与本地通过分别记录，不固定测试总数、不声称全部 CI 绿。
+本轮 Unreleased 的本地工程门禁、隔离生产/静态 demo 构建、真实浏览器任务、独立视觉与 UX 评审及修正复验已写入[验收报告](<WORKBENCH-ACCEPTANCE.md>)。覆盖范围和残余限制以该报告为准，包括 reset 过程 helper 与独立实走结果的区别，以及 CSS 阅读放大不等于浏览器原生缩放。验收记录应明确实际工作树、虚构数据来源和各命令状态；Markdown 链接静态检查或 `git diff --check` 不能替代功能验收。托管 CI 与本地门禁分别记录：当前 `main` 提交的 CI、Docker 构建与冒烟测试、Pages 演示构建均通过，但这不等于发布或部署成功；不固定测试总数。
 
 **发布与开发分开：** [Release workflow](<../.github/workflows/release.yml>) 推送 `v*` tag 会自动校验并推送 GHCR 镜像/创建 Release。本轮不发 tag、不发布镜像、不部署；后续必须单独明确授权。个人开源项目采用与实际风险相称的检查，不默认要求特定公司的审批流程。
 

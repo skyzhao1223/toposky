@@ -4,7 +4,7 @@ Generated from the production entries of the npm lockfile, including transitive 
 platform packages. Development-only entries are excluded. This is a locked dependency inventory,
 not a claim that every listed package is present in every image or browser bundle.
 
-Inventory coverage: **151/151 production lockfile entries** have a declared version and license.
+Inventory coverage: **150/150 production lockfile entries** have a declared version and license.
 
 Regenerate with `npm run notices:generate`; CI checks it with `npm run notices:check`.
 `npm run notices:bundle` collects installed-package license/copyright notices and the standard
@@ -140,7 +140,6 @@ license texts into `build/legal/THIRD_PARTY_LICENSES.txt` for distribution.
 | [@types/d3-selection](https://www.npmjs.com/package/@types/d3-selection/v/3.0.11) | 3.0.11 | MIT | no |
 | [@types/d3-transition](https://www.npmjs.com/package/@types/d3-transition/v/3.0.9) | 3.0.9 | MIT | no |
 | [@types/d3-zoom](https://www.npmjs.com/package/@types/d3-zoom/v/3.0.8) | 3.0.8 | MIT | no |
-| [@types/dagre](https://www.npmjs.com/package/@types/dagre/v/0.7.54) | 0.7.54 | MIT | no |
 | [@types/react](https://www.npmjs.com/package/@types/react/v/19.2.18) | 19.2.18 | MIT | no |
 | [@types/react-dom](https://www.npmjs.com/package/@types/react-dom/v/19.2.7) | 19.2.7 | MIT | no |
 | [@xyflow/react](https://www.npmjs.com/package/@xyflow/react/v/12.11.6) | 12.11.6 | MIT | no |

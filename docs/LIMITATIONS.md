@@ -167,7 +167,7 @@ the same explicit path to initialization and serving:
 
 ```bash
 TOPOLOGY_DATA_DIR=../my-topology-data npm run data:init
-TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
+TOPOLOGY_DATA_DIR=../my-topology-data npm run dev
 ```
 
 Initialization does not create Git history or verify real metadata. Prefer one path setting; conflicting
@@ -193,7 +193,9 @@ Source: [report assumptions](<../scripts/docs-numbers.mjs>).
 
 ### Public demo and verification status
 
-The [public demo URL](<https://skyzhao1223.github.io/toposky/>) was reported as HTTP 404 on 2026-11-17.
+The Pages demo URL (`https://skyzhao1223.github.io/toposky/`) returned HTTP 404 on 2026-11-17
+because Pages deployment is not enabled; the workflow builds the demo but does not deploy without manual opt-in.
+It is written as text rather than a link so the link check does not report an address we have not published.
 This dated observation is not a fresh availability check; no online demo or deployment is claimed here.
 The banner and older topic screenshots are retained. New workbench/mobile/review-scope/connect
 screenshots use fictional data from this local run; [local acceptance](<WORKBENCH-ACCEPTANCE.md>)
@@ -208,9 +210,10 @@ not access controls for a normal server or proof of hosted availability.
 checks, isolated production/static builds at root and project subpath, real browser tasks, and independent
 visual/UX review followed by corrections and retesting. Coverage and residual tool limits are explicit:
 the independent reset walkthrough does not rewrite the earlier incomplete CDP helper result, CSS
-reading zoom is not native browser zoom, and no higher post-fix visual score was claimed. Hosted CI
-remains separately blocked by account billing; local passes do not establish remote CI, image smoke,
-release or deployment success. Test totals are recorded in the report rather than repeated here.
+reading zoom is not native browser zoom, and no higher post-fix visual score was claimed. Hosted CI,
+the Docker build and smoke test, and the Pages demo build have passed on the current `main` commit;
+that is not evidence of correctness, release or deployment success. Test totals are recorded in the
+report rather than repeated here.
 
 A `v*` tag push triggers [Release](<../.github/workflows/release.yml>) to validate, publish GHCR images
 and create a GitHub Release. This round publishes **no tag, image or deployment**; later publishing

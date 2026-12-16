@@ -12,7 +12,7 @@
 npm run validate   # 0 errors
 npm run tsc
 npm run lint
-npm test           # 45/45
+npm test           # all pass（不固定总数，以实际输出为准）
 ```
 
 ## Data changes / 数据变更（touching topology.json or example data）

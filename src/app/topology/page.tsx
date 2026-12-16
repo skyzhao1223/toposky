@@ -19,7 +19,7 @@ import type { ArchAxis } from '@/components/layouts'
 import EnvSwitcher from '@/components/EnvSwitcher'
 import VersionManager from '@/components/VersionManager'
 import AuthorControl from '@/components/AuthorControl'
-import { fetchTopology, saveTopology } from '@/services/topology'
+import { fetchTopology, saveTopology, setTopology } from '@/services/topology'
 import { useTopology } from '@/hooks/useTopology'
 import { useAuthor } from '@/hooks/useAuthor'
 import { applySaveResult } from '@/utils/saveFeedback'
@@ -181,8 +181,11 @@ export default function Home() {
   }
 
   const handleVersionRestore = useCallback((restoredData: unknown) => {
-    setData(restoredData as TopologyData)
+    const restored = restoredData as TopologyData
+    setData(restored)
     setHasChanges(false)
+    // 回滚结果必须发布到共享缓存：否则切到 /impact 或工作台读到的还是回滚前数据
+    setTopology(restored)
   }, [])
 
   const handleLocateNode = useCallback((nodeId: string) => {
@@ -547,10 +550,15 @@ export default function Home() {
                   : '未填'}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[ev.confidence] }} />
-                <span style={{ color: CONFIDENCE_COLORS[ev.confidence] }}>可信度 {CONFIDENCE_LABELS[ev.confidence]}</span>
+                {/* 有效强度才是结论口径：refutes 的边录入 high 也只能显示 doubtful */}
+                <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[ev.effectiveConfidence] }} />
+                <span style={{ color: CONFIDENCE_COLORS[ev.effectiveConfidence] }}>有效强度 {CONFIDENCE_LABELS[ev.effectiveConfidence]}</span>
+                {ev.confidence !== ev.effectiveConfidence && (
+                  <span className="text-[11px] text-gray-400">录入 {CONFIDENCE_LABELS[ev.confidence]}</span>
+                )}
                 <span className="text-[11px] text-gray-400">{confidenceUsage(ev.effectiveConfidence)}</span>
                 {!ev.verified && <span className="text-orange-500 text-[11px]">未核实</span>}
+                {ev.refuted && <span className="text-red-600 text-[11px]">已有反证，不能当作已确认依赖</span>}
               </div>
               <div className="bg-gray-50 rounded p-3 space-y-1">
                 <div className="text-gray-700">{ev.headline}</div>

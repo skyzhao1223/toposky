@@ -15,7 +15,7 @@ import { checkTopologyShape } from '../src/lib/topologyShape.ts'
 const { evidenceSummary } = await import(
   pathToFileURL(path.join(process.cwd(), 'src/lib/evidence.ts')).href
 )
-const { PENDING_DATA_LABELS, buildProcessHostMaps, DOMAIN_REGISTRY, resolveDomainId } = await import(
+const { PENDING_DATA_LABELS, buildProcessHostMaps, buildBusinessLineMaps, DOMAIN_REGISTRY, resolveDomainId } = await import(
   pathToFileURL(path.join(process.cwd(), 'src/types/index.ts')).href
 )
 
@@ -54,7 +54,8 @@ if (!shape.ok) {
   process.exit(1)
 }
 
-const blIds = new Set((data.businessLines || []).map((b) => b.id))
+// 业务线词表与 runtime 同源：数据声明优先，未声明回退内置默认（不能用「没声明就跳过」）
+const blIds = new Set(Object.keys(buildBusinessLineMaps(data).labels))
 const hostMaps = buildProcessHostMaps(data)
 
 // 业务域词表：数据声明即权威（未声明时回退内置默认）
@@ -82,7 +83,7 @@ systems.forEach((s, i) => {
   if (systemIds.has(s.id)) err(`系统 id 重复：${s.id}`)
   systemIds.add(s.id)
   if (!s.name || !s.name.trim()) err(`系统 ${s.id} 缺少名称`)
-  if (s.businessLine && blIds.size && !blIds.has(s.businessLine)) err(`系统 ${s.id} 的 businessLine 不在注册表：${s.businessLine}`)
+  if (s.businessLine && !blIds.has(s.businessLine)) err(`系统 ${s.id} 的 businessLine 不在注册表：${s.businessLine}`)
 })
 
 // —— 节点 ——
@@ -96,7 +97,7 @@ data.nodes.forEach((n, i) => {
   if (!layer) warn(`节点 ${n.id} 缺少架构分层 layer`)
   else if (!LAYERS.includes(layer)) err(`节点 ${n.id} 的 layer 非法：${layer}`)
 
-  if (n.businessLine && blIds.size && !blIds.has(n.businessLine)) err(`节点 ${n.id} 的 businessLine 不在注册表：${n.businessLine}`)
+  if (n.businessLine && !blIds.has(n.businessLine)) err(`节点 ${n.id} 的 businessLine 不在注册表：${n.businessLine}`)
 
   if (layer === 'external') {
     if (n.owner) warn(`外部系统 ${n.id} 的 owner 填了「${n.owner}」，请改用 vendor / contacts`)
@@ -251,7 +252,7 @@ if (entryRoutes.length) {
 // —— 业务线分组 ——
 ;(data.businessLineGroups || []).forEach((g) => {
   ;(g.children || []).forEach((c) => {
-    if (blIds.size && !blIds.has(c)) err(`业务线分组 ${g.id} 包含不存在的业务线：${c}`)
+    if (!blIds.has(c)) err(`业务线分组 ${g.id} 包含不存在的业务线：${c}`)
   })
 })
 
@@ -269,7 +270,7 @@ const flowIds = new Set()
   else if (flowIds.has(f.id)) err(`业务流 id 重复：${f.id}`)
   else flowIds.add(f.id)
   if (f.domain && !resolveDomain(f.domain)) err(`业务流 ${f.id} domain 不在业务域词表：${f.domain}`)
-  if (f.businessLine && blIds.size && !blIds.has(f.businessLine)) err(`业务流 ${f.id} businessLine 不在注册表：${f.businessLine}`)
+  if (f.businessLine && !blIds.has(f.businessLine)) err(`业务流 ${f.id} businessLine 不在注册表：${f.businessLine}`)
   ;(f.steps || []).forEach((s, j) => {
     if (!nodeIds.has(s.nodeId)) err(`业务流 ${f.id} 步骤[${j}] 指向不存在节点：${s.nodeId}`)
   })

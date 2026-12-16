@@ -262,6 +262,13 @@ export function validateTopology(input: unknown): ValidationResult {
     )
   }
 
+  // 入口层（网关转发规则）：与 CLI 同一组校验，nodeId 必须指向真实节点
+  ;(data.entryRoutes || []).forEach((r, i) => {
+    if (!r.domain || !r.path) errors.push(`entryRoutes[${i}] 缺少 domain / path`)
+    if (!r.env) errors.push(`entryRoutes[${i}] 缺少 env`)
+    if (r.nodeId && !nodeIds.has(r.nodeId)) errors.push(`entryRoutes[${i}] nodeId 悬空：${r.nodeId}`)
+  })
+
   // 业务线分组 children 引用
   const blDataIds = new Set((data.businessLines || []).map((b) => b.id))
   ;(data.businessLineGroups || []).forEach((g) => {

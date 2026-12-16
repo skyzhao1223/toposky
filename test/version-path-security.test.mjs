@@ -190,3 +190,45 @@ test('valid missing snapshots preserve 404 responses', async (t) => {
   assert.equal((await snapshot.DELETE(request(), params('v-999'))).status, 404)
   assert.equal((await restore.POST(request(), params('v-999'))).status, 404)
 })
+
+test('diff 覆盖节点/关系之外的集合，键序不同不算修改，缺快照返回 404', async (t) => {
+  const f = fixture(t)
+  // 只改业务流：旧实现会报「无变更/两个版本完全一致」
+  const withFlow = {
+    nodes: [{ id: 'new', name: 'New' }],
+    relations: [],
+    businessFlows: [{ id: 'flow-a', name: '流程 A', steps: [] }],
+  }
+  fs.writeFileSync(f.data, JSON.stringify(withFlow))
+  const onlyFlows = await (await diff.GET(diffRequest('v-1'))).json()
+  assert.notEqual(onlyFlows.summary, '无变更')
+  assert.deepEqual(onlyFlows.collectionChanges, [{ key: 'businessFlows', label: '业务流', added: 1, removed: 0, modified: 0 }])
+
+  // 同样内容、不同键序：不能报「修改」
+  fs.writeFileSync(f.data, JSON.stringify({
+    relations: [],
+    nodes: [JSON.parse('{"name":"New","id":"new"}')],
+    businessFlows: [{ steps: [], name: '流程 A', id: 'flow-a' }],
+  }))
+  const reordered = await (await diff.GET(diffRequest('v-1'))).json()
+  assert.equal(reordered.modifiedNodes.length, 0)
+  assert.equal(reordered.summary, onlyFlows.summary)
+
+  // 缺失快照是 404，不是 500
+  assert.equal((await diff.GET(diffRequest('v-404'))).status, 404)
+})
+
+test('restore 推进版本并使客户端持有的旧版本失效；同一毫秒连点不会 500', async (t) => {
+  const f = fixture(t)
+  const first = await restore.POST(request(), params('v-1'))
+  assert.equal(first.status, 200)
+  const body = await first.json()
+  assert.equal(body.success, true)
+  // 无 git 审计的默认部署也要有内容指纹版本，否则冲突检测整体失效
+  assert.match(body.version, /^fs:[0-9a-f]{16}$/)
+
+  const second = await restore.POST(request(), params('v-1'))
+  assert.equal(second.status, 200)
+  const ids = fs.readdirSync(f.versions).filter((n) => /^v-\d+\.json$/.test(n))
+  assert.equal(new Set(ids).size, ids.length, '同一毫秒的两次回滚不能复用快照 id')
+})

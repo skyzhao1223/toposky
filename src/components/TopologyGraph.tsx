@@ -207,6 +207,8 @@ const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGr
         hidden: edgeMode === 'related',
         markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12 },
         style: {
+          // 图例把 depends_on 画成虚线，这里必须同款，否则图例在解释一套不存在的编码
+          ...(r.relationType === 'depends_on' ? { strokeDasharray: '4 3' } : {}),
           stroke: isSelected ? '#1677ff'
             : crossLayerFocus ? (inCross ? '#eb2f96' : '#e8e8e8')
             : flowEdgePairs ? (inFlow ? '#1677ff' : '#e8e8e8')

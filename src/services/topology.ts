@@ -121,10 +121,22 @@ export async function resetTopologyPreview(options: { confirmed: boolean }): Pro
   return loadTopology(true)
 }
 
-/** 兼容保存调用方；只更新可写服务器来源，不能绕过本地预览/演示的只读边界。 */
-export function setTopology(data: TopologyData) {
+/**
+ * 兼容保存调用方；只更新可写服务器来源，不能绕过本地预览/演示的只读边界。
+ * 明确发布的新数据必须使**在途 GET** 失效：否则它返回后会把这里的新数据覆盖回旧快照。
+ */
+export function setTopology(data: TopologyData, version?: string | null) {
   if (snapshot.source.readonly) return
-  publish({ ...snapshot, data, loading: false, error: null, status: 'ready' })
+  generation += 1
+  inflight = null
+  publish({
+    ...snapshot,
+    data,
+    loading: false,
+    error: null,
+    status: 'ready',
+    source: version === undefined ? snapshot.source : { ...snapshot.source, version: version || null },
+  })
 }
 
 /** 清除服务器缓存；本地预览必须通过显式确认的 resetTopologyPreview 丢弃。 */

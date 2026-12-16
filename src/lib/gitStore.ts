@@ -1,7 +1,8 @@
 import { execFileSync } from 'child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { instanceDataFile } from './dataPath'
+import { instanceDataFile } from './dataPath.ts'
 
 /**
  * 数据文件的 git 审计（保存即一次 commit）。
@@ -57,11 +58,32 @@ export function isGitRepo(): boolean {
   return !!repo && !isIgnored(repo)
 }
 
-/** 数据文件最后一次提交的 hash（作为乐观锁版本号）；不可审计时返回 null */
+/**
+ * 数据文件的乐观锁版本号。
+ *
+ * 有 git 审计时用最后一次提交的 hash；数据目录被 .gitignore 忽略（默认的
+ * 「数据与代码分离」部署）或不在仓库内时，退回**内容指纹** `fs:<sha256 前 16 位>`。
+ * 关键点：不能返回 null —— 那会让冲突检测整体跳过，旧数据保存会静默覆盖他人修改。
+ */
 export function currentVersion(): string | null {
   const repo = dataRepo()
-  if (!repo || isIgnored(repo)) return null
-  return run(['log', '-1', '--format=%H', '--', repo.rel], repo.root, true)
+  if (repo && !isIgnored(repo)) {
+    const sha = run(['log', '-1', '--format=%H', '--', repo.rel], repo.root, true)
+    if (sha) return sha
+  }
+  return contentVersion()
+}
+
+/** 内容指纹版本：无 git 审计时仍能发现「文件已被改动」 */
+function contentVersion(): string | null {
+  try {
+    const file = instanceDataFile()
+    if (!fs.existsSync(file)) return null
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16)
+    return `fs:${hash}`
+  } catch {
+    return null
+  }
 }
 
 export interface CommitResult {
@@ -76,11 +98,11 @@ export interface CommitResult {
 export function commitData(author: string, email: string, message: string): CommitResult {
   const repo = dataRepo()
   if (!repo) {
-    return { version: null, committed: false, skipped: '数据文件不在任何 git 仓库内，提交审计未启用' }
+    return { version: currentVersion(), committed: false, skipped: '数据文件不在任何 git 仓库内，提交审计未启用' }
   }
   if (isIgnored(repo)) {
     return {
-      version: null,
+      version: currentVersion(),
       committed: false,
       skipped: '数据文件被 .gitignore 忽略（数据与代码分离模式），本次只落盘、不提交',
     }

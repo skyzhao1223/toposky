@@ -1,10 +1,10 @@
 # 架构说明
 
 > **English summary** — How the system is put together: a single JSON data layer, pure calculation
-> modules shared by pages/API/scripts, a thin HTTP API, six pages, and a tooling layer for
-> validation, reporting and Backstage interop. It also records the model's derived fields,
-> four evidence states, path-confidence calculation and optional Git audit. Current behavior
-> and unresolved correctness issues are documented in [LIMITATIONS.md](LIMITATIONS.md).
+> modules shared by pages/API/scripts, a thin HTTP API, eight application routes, and a tooling
+> layer for validation, reporting and Backstage interop. It also records the model's derived
+> fields, four evidence states, bounded multi-path exploration and optional Git audit. Current
+> behavior and remaining limits are documented in [LIMITATIONS.md](LIMITATIONS.md).
 
 本文回答三个问题：**系统由哪些部分组成、数据怎么流动、为什么这样设计**。
 数据字段级的说明见 [DATA-MODEL.md](DATA-MODEL.md)；治理口径见 [GOVERNANCE.md](GOVERNANCE.md)。
@@ -76,7 +76,7 @@
 
 ### 4. 表现层
 
-六个页面：总览（`/`）、系统拓扑（`/topology`）、业务流程（`/processes`）、资产目录（`/assets`）、影响分析（`/impact`）、元数据（`/metadata`）。
+八个应用路由：依赖工作台（`/`）、系统拓扑（`/topology`）、业务流程（`/processes`）、资产目录（`/assets`）、影响分析（`/impact`）、元数据（`/metadata`）、业务流（`/flows`）、最小 JSON 接入（`/connect`）。
 图谱渲染用 React Flow，分层泳道与簇布局在 `src/components/layouts.ts`，ELK 布局在 `src/lib/elkLayout.ts`。
 
 ### 5. 工具层
@@ -89,8 +89,8 @@ CI 与日常维护脚本：元数据校验、数据可信度报告、文档数�
 |---|---|
 | **单一事实源 + 派生不落盘** | 节点粒度、所属业务域、系统代表节点等实时推导，避免字段漂移与版本 diff 噪声 |
 | **证据四态（supports/weak/absent/refutes）** | 「没搜到」和「找到反证」性质完全不同，混为一谈会产生错误结论 |
-| **置信度分层 + 最弱一环** | 选定路径经过 `low` / `doubtful` 时只能作为排查线索；当前多路径和证据判定尚有实现缺陷 |
-| **可选 Git 提交审计** | 数据落盘后尝试记录提交；默认被忽略的目录不产生审计提交，快照回滚目前也不走此路径 |
+| **置信度分层 + 最弱一环** | 选定路径经过 `low` / `doubtful` 时只能作为排查线索；有效强度由共享 `evidence.ts` 折算，多路径按深度分层有界枚举并显式声明覆盖度 |
+| **可选 Git 提交审计** | 数据落盘后尝试记录提交；默认被忽略的目录退回内容指纹版本，快照回滚同样推进版本 |
 | **数据与代码分离** | 拓扑是内部资产，仓库只带示例；数据路径可注入（环境变量），部署时不改代码 |
 | **词表属于数据** | 业务域/业务线/流程宿主引擎由数据定义，代码只留兜底；换组织不用改代码 |
 | **脚本直接 import .ts** | Node ≥ 22.18 原生类型剥离，校验器/报告与运行时共用同一实现，避免口径漂移 |

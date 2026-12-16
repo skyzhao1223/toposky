@@ -30,7 +30,7 @@ TopoSky 是可自托管的依赖工作台。从一个具体变更出发，查看
 git clone https://github.com/skyzhao1223/toposky.git
 cd toposky
 npm install
-npm run dev -- --hostname 127.0.0.1
+npm run dev
 ```
 
 打开 <http://127.0.0.1:3000>。没有实例数据或显式路径配置时，服务器回退读取[内置虚构样例](<examples/demo/topology.json>)，来源为 **demo / 只读**。先核对页面数据来源及 `npm run data:status`；已有数据和环境变量优先，不要把自己的实例当成演示数据。这是本地体验流程，不代表在线 demo 已上线。
@@ -65,7 +65,7 @@ npm run dev -- --hostname 127.0.0.1
 ```bash
 TOPOLOGY_DATA_DIR=../my-topology-data npm run data:init
 TOPOLOGY_DATA_DIR=../my-topology-data npm run validate
-TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
+TOPOLOGY_DATA_DIR=../my-topology-data npm run dev
 ```
 
 初始化复制虚构样例，不覆盖已有文件。按[数据模型](<docs/DATA-MODEL.md>)和 [JSON Schema](<topology.schema.json>)逐步替换自己的节点、关系与业务流；能定位的证据尽量记录出处和观察时间，阅读校验提醒与[治理口径](<docs/GOVERNANCE.md>)。
@@ -92,7 +92,7 @@ TOPOLOGY_DATA_DIR=../my-topology-data npm run dev -- --hostname 127.0.0.1
 
 ```bash
 npm run build
-npm start -- --hostname 127.0.0.1
+npm start
 
 # 默认 Compose 挂载：先初始化 ./data。
 npm run data:init
@@ -124,7 +124,7 @@ docker compose up --build
 - **保存、审计与恢复不是多人事务。** 条件 Git 版本检查、提交失败反馈与恢复仍有边界；恢复不走普通拓扑校验，也不产生审计提交。独立备份，协调写入者。
 - **证据由使用者维护。** 不做自动发现、源码核验或实时监控；shape 校验通过、字段填写完整或 confidence 标签都不是正确性、安全或法律合规认证。
 
-[限制说明](<docs/LIMITATIONS.md>)记录真实未解决问题，[升级说明](<docs/UPGRADING.md>)记录本轮已变更口径。本地校验与托管 CI 要分开：当前托管 CI 受账户 billing 限制，不能把未运行当成代码测试失败或成功。[本地验收记录](<docs/WORKBENCH-ACCEPTANCE.md>)列出已验证工作树与剩余边界，不将本地通过写成远端 CI 或部署成功。
+[限制说明](<docs/LIMITATIONS.md>)记录真实未解决问题，[升级说明](<docs/UPGRADING.md>)记录本轮已变更口径。本地校验与托管 CI 分开记录：当前 `main` 提交已通过托管 CI（密钥扫描、校验与测试、生产构建）、Docker 构建与冒烟测试、Pages 演示构建。CI 通过只说明这个仓库的流水线结果，不等于正确性、安全或部署保证。[本地验收记录](<docs/WORKBENCH-ACCEPTANCE.md>)列出已验证工作树与剩余边界，不将本地通过写成远端 CI 或部署成功。
 
 ## 深入文档
 

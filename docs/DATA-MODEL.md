@@ -97,8 +97,8 @@
 `verdict` 记录的是维护者或外部工具填写的结果，公开版本不会自动检查所引用的代码或配置。
 
 `absent` 表示按该方法没找到，`refutes` 表示有反证，二者不能混用。维护规范要求有反证的关系删除或降为 `doubtful`，
-但当前校验器仅告警，不阻断保存。证据报告中的 `committable` 要求 `high + supports`；
-影响分析的同名用途统计目前只看传播路径的 `confidence`，尚未统一这一判定，不能视为发布安全保证。详见[当前限制](LIMITATIONS.md)。
+但当前校验器仅告警，不阻断保存。证据报告与影响分析使用同一口径：路径的 `committable` 要求全程有效强度为 `high` 且证据结论为 `supports`，
+按 `evidence.ts` 折算后的有效强度计算；`trustCommittable` 与之一致。它仍然不是发布安全保证。详见[当前限制](LIMITATIONS.md)。
 
 ## 四、词表机制
 

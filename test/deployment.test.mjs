@@ -110,6 +110,7 @@ function loadTopologyGET({ raw = JSON.stringify(topology), missing = false, vali
     fs: { readFileSync: () => raw },
     '@/lib/validateTopology': { validateTopology: () => ({ ok: valid }) },
     '@/lib/gitStore': { currentVersion: () => 'version-test' },
+    '@/lib/onboarding': { MAX_TOPOLOGY_BYTES: 5 * 1024 * 1024 },
     '@/lib/dataPath': { requireDataFile: () => {
       if (missing) throw new Error('ENOENT /private/customer/topology.json')
       return { file: '/private/customer/topology.json', display: 'examples/demo/topology.json', isDemo: true }

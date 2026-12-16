@@ -17,6 +17,7 @@ const JSON_OUT = process.argv.includes('--json')
 const data = JSON.parse(fs.readFileSync(dataFile(), 'utf8'))
 const { evidenceSummary } = await import(pathToFileURL(path.join(process.cwd(), 'src/lib/evidence.ts')).href)
 const { computeImpact, summarizeImpact } = await import(pathToFileURL(path.join(process.cwd(), 'src/lib/impact.ts')).href)
+const { RELATION_LABELS } = await import(pathToFileURL(path.join(process.cwd(), 'src/types/index.ts')).href)
 
 const tally = (a) => a.reduce((m, x) => { m[x] = (m[x] || 0) + 1; return m }, {})
 const L = tally(data.nodes.map((n) => n.layer))
@@ -36,7 +37,7 @@ const S = {
   系统: (data.systems || []).length,
   已归属节点: data.nodes.filter((n) => n.systemId).length,
   分层: '接入 ' + L.access + ' · 应用 ' + L.application + ' · 平台 ' + L.platform + ' · 中间件 ' + L.middleware + ' · 基础设施 ' + L.infrastructure + ' · 外部 ' + L.external,
-  关系类型: '调用 ' + R.calls + ' · 依赖 ' + R.depends_on + ' · 订阅 ' + R.subscribes_from + ' · 发布 ' + R.publishes_to + ' · 同步 ' + R.syncs_with,
+  关系类型: Object.entries(RELATION_LABELS).map(([key, label]) => label + ' ' + (R[key] || 0)).join(' · '),
   业务流: data.businessFlows.length,
   业务流程: (() => { let c = 0; data.processCatalog.domains.forEach((d) => d.groups.forEach((g) => { c += g.processes.length })); return c })(),
   仓库: new Set(data.nodes.map((n) => n.links && n.links.repo).filter(Boolean)).size,

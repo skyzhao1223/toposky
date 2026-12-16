@@ -563,6 +563,8 @@ export interface VersionDiff {
   addedRelations: { id: string; label?: string; source: string; target: string }[]
   removedRelations: { id: string; label?: string; source: string; target: string }[]
   modifiedRelations: { id: string; changes: string[] }[]
+  /** 节点/关系之外的集合（业务流、流程目录、入口路由等）按 id 的差异计数 */
+  collectionChanges: { key: string; label: string; added: number; removed: number; modified: number }[]
   summary: string
 }
 

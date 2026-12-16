@@ -12,9 +12,20 @@ import {
 } from '../../../lib/impact.ts'
 
 import { requireDataFile } from '../../../lib/dataPath.ts'
+import { currentVersion } from '../../../lib/gitStore.ts'
 
 function readData(): TopologyData {
   return JSON.parse(fs.readFileSync(requireDataFile().file, 'utf-8')) as TopologyData
+}
+
+/** 轻量结构守卫：只确认计算需要的顶层容器，避免「可解析但结构非法」被算成 500 */
+function hasAnalyzableShape(data: unknown): data is TopologyData {
+  const d = data as TopologyData | null
+  return !!d && typeof d === 'object'
+    && Array.isArray(d.nodes) && Array.isArray(d.relations)
+    && (d.businessFlows === undefined || Array.isArray(d.businessFlows))
+    // processCatalog 是 { domains: [...] } 对象，不是数组
+    && (d.processCatalog === undefined || (typeof d.processCatalog === 'object' && d.processCatalog !== null))
 }
 
 /**
@@ -38,15 +49,24 @@ export async function GET(request: Request) {
     }
 
     const data = readData()
+    // 与 GET /api/topology 同一语义：结构非法是 503（数据不可用），不是分析器的 500
+    if (!hasAnalyzableShape(data)) {
+      return Response.json(
+        { error: '拓扑数据结构不完整，无法分析。请检查服务端数据配置。', code: 'TOPOLOGY_DATA_UNAVAILABLE' },
+        { status: 503 },
+      )
+    }
     const depth = normalizeDepth(url.searchParams.get('depth'))
     const analysis = computeImpact(data, id, depth)
     if (!analysis.validFocus) {
       return Response.json({ error: `系统不存在：${id}` }, { status: 404 })
     }
 
-    return Response.json({
+    const res = Response.json({
       level: 'metadata',
       generatedAt: new Date().toISOString(),
+      // 结果基于哪一版数据：调用方无法从内容反推，缺了就无法判断是否过期
+      dataVersion: currentVersion(),
       focus: nodeRef(data, id),
       depth: analysis.depth,
       summary: summarizeImpact(data, analysis),
@@ -69,6 +89,7 @@ export async function GET(request: Request) {
       contracts: collectContracts(data, id),
       caveats: IMPACT_CAVEATS,
     })
+    return res
   } catch {
     // fs / JSON 错误可能包含实例绝对路径和本地内容，不向客户端泄漏。
     return Response.json({ error: '无法读取或分析拓扑数据，请检查服务端数据配置。', code: 'IMPACT_DATA_ERROR' }, { status: 500 })

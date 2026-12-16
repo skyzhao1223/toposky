@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-本节仅描述未发布分支；[package.json](<package.json>) 仍为 `0.1.0`，没有新版本/tag/镜像/部署。**本地验收已记录**：工程门禁、隔离生产构建、根路径与 `/toposky` 静态 demo、真实浏览器任务和独立评审后的修正复验见[本地验收报告](<docs/WORKBENCH-ACCEPTANCE.md>)；具体覆盖范围、残余问题与工具限制以该报告为准，不在各文档重复固定测试总数。托管 CI 仍受账户 billing 限制，本地通过不是远端 CI、发布或部署成功。兼容变化见[升级说明](<docs/UPGRADING.md>)。
+本节仅描述未发布分支；[package.json](<package.json>) 仍为 `0.1.0`，没有新版本/tag/镜像/部署。**本地验收已记录**：工程门禁、隔离生产构建、根路径与 `/toposky` 静态 demo、真实浏览器任务和独立评审后的修正复验见[本地验收报告](<docs/WORKBENCH-ACCEPTANCE.md>)；具体覆盖范围、残余问题与工具限制以该报告为准，不在各文档重复固定测试总数。当前 `main` 提交已通过托管 CI、Docker 冒烟与 Pages 演示构建；这不代表发布或部署成功。兼容变化见[升级说明](<docs/UPGRADING.md>)。
 
 ### 依赖与证据工作台
 
