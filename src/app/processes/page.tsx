@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, Suspense } from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Input, Spin, Empty, Tree, Tag, Typography, Tooltip, Tabs } from 'antd'
 import type { DataNode } from 'antd/es/tree'
@@ -10,6 +11,7 @@ import { buildDomainMaps, buildProcessHostMaps } from '@/types'
 import { useTopology } from '@/hooks/useTopology'
 import ProcessGraph from '@/components/ProcessGraph'
 import { BusinessFlowsView } from '@/components/BusinessFlowsView'
+import DataLoadFailure from '@/components/DataLoadFailure'
 
 const { Title } = Typography
 
@@ -37,7 +39,7 @@ function buildTreeData(
         title: (
           <span className="text-[12px] text-gray-600 font-medium">
             {g.name}
-            <span className="text-[10px] text-gray-400 ml-1">{procs.length}</span>
+            <span className="text-[11px] text-gray-400 ml-1">{procs.length}</span>
           </span>
         ),
         selectable: false,
@@ -53,7 +55,7 @@ function buildTreeData(
               )}
               <span className="truncate">{p.name}</span>
               {p.systems?.length ? (
-                <span className="ml-0.5 text-[9px] text-green-600 bg-green-50 px-1 rounded flex-shrink-0">S</span>
+                <span className="ml-0.5 text-[11px] text-green-600 bg-green-50 px-1 rounded flex-shrink-0">S</span>
               ) : null}
             </span>
           ),
@@ -68,7 +70,7 @@ function buildTreeData(
         <span className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-sm inline-block" style={{ backgroundColor: domainColors[dom.id] || '#6b7280' }} />
           <span className="text-[13px] font-semibold">{dom.name}</span>
-          <span className="text-[10px] text-gray-400 ml-1">{children.length} 组</span>
+          <span className="text-[11px] text-gray-400 ml-1">{children.length} 组</span>
         </span>
       ),
       selectable: false,
@@ -79,7 +81,7 @@ function buildTreeData(
 
 function CatalogView() {
   const searchParams = useSearchParams()
-  const { data, loading } = useTopology()
+  const { data, loading, error, refresh } = useTopology()
   const [search, setSearch] = useState('')
   const [hostFilter, setHostFilter] = useState<ProcessHost | 'all' | 'unknown'>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -173,6 +175,7 @@ function CatalogView() {
   )
 
   if (loading) return <div className="h-full flex items-center justify-center"><Spin size="large" description="加载中..." /></div>
+  if (error) return <DataLoadFailure error={error} onRetry={refresh} />
 
   const sel = selectedId ? processById.get(selectedId) : null
   const deps = catalog.dependencies
@@ -184,36 +187,37 @@ function CatalogView() {
     const otherId = dir === 'out' ? dep.to : dep.from
     const other = processById.get(otherId)
     return (
-      <div
+      <button
+        type="button"
         key={`${dep.from}-${dep.to}-${dir}`}
         onClick={() => setSelectedId(otherId)}
-        className="rounded-lg border px-3 py-2 cursor-pointer transition-all hover:shadow-sm"
+        className="block w-full rounded-lg border px-3 py-2 text-left cursor-pointer transition-all hover:shadow-sm"
         style={{
           borderColor: dir === 'out' ? '#d3f2e2' : '#f8e9cd',
           background: dir === 'out' ? '#f2fbf6' : '#fdf8f0',
         }}
       >
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-semibold" style={{ color: dir === 'out' ? '#1fbf75' : '#f59a23' }}>
+        <span className="flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold" style={{ color: dir === 'out' ? '#1fbf75' : '#f59a23' }}>
             {dir === 'out' ? '▼' : '▲'}
           </span>
           <span className="text-[12px] font-medium text-gray-800">{other?.p.name || otherId}</span>
           {dep.type && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">{dep.type}</span>
+            <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">{dep.type}</span>
           )}
           {other && other.domain.id !== sel?.domain.id && (
-            <Tag className="!text-[9px] !py-0 !px-1" color={domainMaps.colors[other.domain.id] || '#6b7280'}>跨板块</Tag>
+            <Tag className="!text-[11px] !py-0 !px-1" color={domainMaps.colors[other.domain.id] || '#6b7280'}>跨板块</Tag>
           )}
-        </div>
-        {dep.note && <div className="text-[11px] text-gray-400 mt-0.5">{dep.note}</div>}
-      </div>
+        </span>
+        {dep.note && <span className="block text-[11px] text-gray-400 mt-0.5">{dep.note}</span>}
+      </button>
     )
   }
 
   return (
-    <div className="flex h-full bg-[#f6f7f9]">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#f6f7f9] min-[680px]:flex-row min-[680px]:overflow-hidden">
       {/* ===== 左：流程树 ===== */}
-      <aside className="w-72 border-r border-gray-200 bg-white flex flex-col flex-shrink-0">
+      <aside className="flex w-full flex-col shrink-0 border-b border-gray-200 bg-white min-[680px]:w-72 min-[680px]:border-b-0 min-[680px]:border-r">
         <div className="px-4 pt-4 pb-3 border-b border-gray-100">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -222,7 +226,7 @@ function CatalogView() {
               </span>
               <span className="font-semibold text-[14px] text-gray-800">业务流程目录</span>
             </div>
-            <span className="text-[10px] text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">
+            <span className="text-[11px] text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">
               {visibleCount === totalProcesses ? `${totalProcesses} 个流程` : `${visibleCount} / ${totalProcesses} 个流程`}
             </span>
           </div>
@@ -236,7 +240,7 @@ function CatalogView() {
           />
           {/* 宿主引擎分布条 */}
           <div className="mt-3">
-            <div className="flex items-center justify-between text-[10px] text-gray-400 mb-1">
+            <div className="flex items-center justify-between text-[11px] text-gray-400 mb-1">
               <span>宿主引擎分布</span>
               <span>{linkedCount} 个已关联系统</span>
             </div>
@@ -256,16 +260,20 @@ function CatalogView() {
           {/* 引擎筛选 chips */}
           <div className="mt-2 flex items-center gap-1 flex-wrap">
             <button
+              type="button"
               onClick={() => setHostFilter('all')}
-              className={`text-[10px] px-2 py-0.5 rounded-full border transition-all ${hostFilter === 'all' ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
+              aria-pressed={hostFilter === 'all'}
+              className={`min-h-6 text-[12px] px-2 py-1 rounded-full border transition-all ${hostFilter === 'all' ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
             >
               全部<span className="ml-1 opacity-70">{hostCounts.all}</span>
             </button>
             {hostMaps.hosts.map((h) => (
               <button
+                type="button"
                 key={h.id}
                 onClick={() => setHostFilter(hostFilter === h.id ? 'all' : h.id)}
-                className={`text-[10px] px-2 py-0.5 rounded-full border transition-all ${hostFilter === h.id ? 'border-transparent text-white' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
+                aria-pressed={hostFilter === h.id}
+                className={`min-h-6 text-[12px] px-2 py-1 rounded-full border transition-all ${hostFilter === h.id ? 'border-transparent text-white' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
                 style={hostFilter === h.id ? { backgroundColor: h.color } : undefined}
               >
                 <span className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle" style={{ backgroundColor: hostFilter === h.id ? '#fff' : h.color }} />
@@ -275,15 +283,17 @@ function CatalogView() {
             ))}
             {hostCounts.unknown > 0 && (
               <button
+                type="button"
                 onClick={() => setHostFilter(hostFilter === 'unknown' ? 'all' : 'unknown')}
-                className={`text-[10px] px-2 py-0.5 rounded-full border transition-all ${hostFilter === 'unknown' ? 'bg-gray-400 text-white border-gray-400' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
+                aria-pressed={hostFilter === 'unknown'}
+                className={`min-h-6 text-[12px] px-2 py-1 rounded-full border transition-all ${hostFilter === 'unknown' ? 'bg-gray-400 text-white border-gray-400' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
               >
                 待标注<span className="ml-1 opacity-70">{hostCounts.unknown}</span>
               </button>
             )}
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-2 py-2">
+        <div className="flex-1 overflow-y-auto px-2 py-2 max-h-[42vh] min-[680px]:max-h-none">
           <Tree
             blockNode
             treeData={treeData}
@@ -298,7 +308,7 @@ function CatalogView() {
       </aside>
 
       {/* ===== 中：依赖图 ===== */}
-      <div className="flex-1 relative min-w-0">
+      <div className="relative h-[58vh] min-h-[360px] w-full min-w-0 shrink-0 min-[680px]:h-auto min-[680px]:min-h-0 min-[680px]:flex-1">
         <ProcessGraph
           catalog={catalog}
           selectedId={selectedId}
@@ -313,7 +323,7 @@ function CatalogView() {
       </div>
 
       {/* ===== 右：详情 ===== */}
-      <aside className="w-96 border-l border-gray-200 bg-white flex flex-col flex-shrink-0 overflow-y-auto">
+      <aside className="flex w-full flex-col shrink-0 border-t border-gray-200 bg-white min-[680px]:w-96 min-[680px]:overflow-y-auto min-[680px]:border-t-0 min-[680px]:border-l">
         {sel ? (
           <div className="p-5">
             <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mb-3">
@@ -329,7 +339,7 @@ function CatalogView() {
             <div className="mb-4">
               <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mb-2">
                 <LinkOutlined /> 关联系统
-                <span className="text-[10px] bg-gray-100 rounded-full px-1.5">{sel.p.systems?.length || 0}</span>
+                <span className="text-[11px] bg-gray-100 rounded-full px-1.5">{sel.p.systems?.length || 0}</span>
               </div>
               {sel.p.systems?.length ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -337,14 +347,15 @@ function CatalogView() {
                     const node = nodeMap.get(sid)
                     return (
                       <Tooltip key={sid} title={node?.description || sid}>
-                        <a
-                          href={`/topology?node=${sid}`}
+                        <Link
+                          href={`/topology?node=${encodeURIComponent(sid)}`}
+                          prefetch={false}
                           className="text-[11px] px-2 py-1 rounded-md border transition-all hover:border-blue-300 hover:text-blue-600 flex items-center gap-1"
                           style={{ borderColor: '#e5e7eb', color: '#374151' }}
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                           {node?.name || sid}
-                        </a>
+                        </Link>
                       </Tooltip>
                     )
                   })}
@@ -359,20 +370,21 @@ function CatalogView() {
               <div className="mb-4">
                 <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mb-2">
                   <ApartmentOutlined /> 关联业务流
-                  <span className="text-[10px] bg-gray-100 rounded-full px-1.5">{sel.p.flows.length}</span>
+                  <span className="text-[11px] bg-gray-100 rounded-full px-1.5">{sel.p.flows.length}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {sel.p.flows.map((fid) => {
                     const flow = flowById.get(fid)
                     return (
-                      <a
+                      <Link
                         key={fid}
-                        href={`/processes?tab=flows&flow=${fid}`}
+                        href={`/processes?tab=flows&flow=${encodeURIComponent(fid)}`}
+                        prefetch={false}
                         className="text-[11px] px-2 py-1 rounded-md border border-gray-200 text-gray-600 transition-all hover:border-blue-300 hover:text-blue-600 flex items-center gap-1"
                       >
-                        <ApartmentOutlined className="!text-[10px] text-purple-500" />
+                        <ApartmentOutlined className="!text-[11px] text-purple-500" />
                         {flow?.name || fid}
-                      </a>
+                      </Link>
                     )
                   })}
                 </div>
@@ -382,21 +394,21 @@ function CatalogView() {
             {/* 下游 / 上游 */}
             <div className="mb-2">
               <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mb-2">
-                <ArrowDownOutlined className="!text-[10px] text-green-500" /> 下游 · 它触发/影响
-                <span className="text-[10px] bg-gray-100 rounded-full px-1.5">{outDeps.length}</span>
+                <ArrowDownOutlined className="!text-[11px] text-green-500" /> 下游 · 它触发/影响
+                <span className="text-[11px] bg-gray-100 rounded-full px-1.5">{outDeps.length}</span>
               </div>
               {outDeps.length ? <div className="space-y-1.5">{outDeps.map((d) => depItem(d, 'out'))}</div> : <div className="text-[11px] text-gray-300">无</div>}
             </div>
             <div>
               <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mb-2">
-                <ArrowUpOutlined className="!text-[10px] text-orange-500" /> 上游 · 谁触发/影响它
-                <span className="text-[10px] bg-gray-100 rounded-full px-1.5">{inDeps.length}</span>
+                <ArrowUpOutlined className="!text-[11px] text-orange-500" /> 上游 · 谁触发/影响它
+                <span className="text-[11px] bg-gray-100 rounded-full px-1.5">{inDeps.length}</span>
               </div>
               {inDeps.length ? <div className="space-y-1.5">{inDeps.map((d) => depItem(d, 'in'))}</div> : <div className="text-[11px] text-gray-300">无</div>}
             </div>
           </div>
         ) : (
-          <div className="h-full flex items-center justify-center">
+          <div className="flex min-h-[240px] items-center justify-center py-8 min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:py-0">
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="点击左侧树或图中流程查看详情" />
           </div>
         )}

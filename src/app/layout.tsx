@@ -40,6 +40,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               },
             }}
           >
+            {/* 键盘用户可以跳过侧栏 8 个链接，直达主内容 */}
+            <a className="wb-skip-link" href="#main-content">跳到主要内容</a>
             <div className="wb-shell">
               <PlatformNav />
               <div className="wb-main-column">

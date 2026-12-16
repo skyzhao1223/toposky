@@ -170,7 +170,7 @@ export default function VersionManager({ open, onClose, hasChanges, onRestore }:
         title="版本管理"
         open={open}
         onClose={onClose}
-        width={480}
+        style={{ width: 480 }}
         extra={
           <Button
             type="primary"
@@ -212,7 +212,7 @@ export default function VersionManager({ open, onClose, hasChanges, onRestore }:
                     <div className="flex items-center gap-1.5">
                       <span className="font-medium text-sm">{v.name}</span>
                       {v.name === '回滚前自动保存' && (
-                        <Tag color="orange" className="text-[10px] leading-tight !px-1 !py-0 !mr-0">自动</Tag>
+                        <Tag color="orange" className="text-[11px] leading-tight !px-1 !py-0 !mr-0">自动</Tag>
                       )}
                     </div>
                     <Space size={4}>
@@ -323,7 +323,7 @@ export default function VersionManager({ open, onClose, hasChanges, onRestore }:
         open={diffModalOpen}
         onCancel={() => setDiffModalOpen(false)}
         footer={null}
-        width={680}
+        style={{ width: 680 }}
       >
         {diffLoading ? (
           <div className="flex justify-center py-8"><Spin /></div>

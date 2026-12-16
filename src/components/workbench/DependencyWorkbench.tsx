@@ -137,7 +137,7 @@ function ReadyWorkbench({ data, source }: { data: TopologyData; source: Topology
       <button type="button" className={`${styles.textButton} ${styles.skipButton}`} onClick={() => updateUI({ journey: advanceSampleJourney(journey, { type: 'dismiss' }, eligible) })}>{journey === 'idle' ? '跳过' : '退出导览'}</button>
     </aside>}
     <section className={`wb-panel ${styles.graphPanel}`} aria-labelledby="direct-neighborhood-title" ref={relationArea}>
-      <div className={styles.panelBar}><div><h2 id="direct-neighborhood-title"><ApartmentOutlined aria-hidden="true" /> {focus.name}的依赖邻域</h2><p>{direct.length} 条直接关系 · 箭头表示登记方向，点击关系查看依据</p></div><div className={styles.viewSwitch} aria-label="依赖邻域显示方式"><button type="button" aria-pressed={view === 'graph'} onClick={() => updateUI({ view: 'graph' })}>关系图</button><button type="button" aria-pressed={view === 'list'} onClick={() => updateUI({ view: 'list' })}>关系列表</button></div></div>
+      <div className={styles.panelBar}><div><h2 id="direct-neighborhood-title"><ApartmentOutlined aria-hidden="true" /> {focus.name}的依赖邻域</h2><p>{direct.length} 条直接关系 · 箭头表示登记方向，点击关系查看依据</p></div><div className={styles.viewSwitch} role="group" aria-label="依赖邻域显示方式"><button type="button" aria-pressed={view === 'graph'} onClick={() => updateUI({ view: 'graph' })}>关系图</button><button type="button" aria-pressed={view === 'list'} onClick={() => updateUI({ view: 'list' })}>关系列表</button></div></div>
       {direct.length ? <>
         {view === 'graph' ? <NeighborhoodGraph focus={focus} relations={direct} nodes={data.nodes} selectedId={selected?.id || null} onSelect={selectRelation} onFocus={setObject} /> : <div className={styles.desktopGraph}>{relationList}</div>}
         <div className={styles.mobileList}>{relationList}</div>

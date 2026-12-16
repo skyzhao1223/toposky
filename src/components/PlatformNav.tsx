@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ApartmentOutlined, DeploymentUnitOutlined, DatabaseOutlined, NodeIndexOutlined, ScheduleOutlined, ProfileOutlined, ImportOutlined, MenuOutlined, CloseOutlined, GithubOutlined } from '@ant-design/icons'
@@ -24,13 +24,29 @@ function BrandMark() {
 export default function PlatformNav() {
   const path = normalizeRoutePath(usePathname(), process.env.NEXT_PUBLIC_BASE_PATH || '')
   const [open, setOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+
+  // 键盘用户要能关掉抽屉并回到触发按钮；打开时把焦点移进导航
+  useEffect(() => {
+    if (!open) return
+    navRef.current?.querySelector<HTMLElement>('a,button')?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      toggleRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
   return <>
     <div className="wb-mobile-brand">
       <Link href="/" prefetch={false} className="wb-brand-mobile"><BrandMark /><strong>{APP_NAME}</strong></Link>
-      <button className="wb-menu-toggle" aria-label={open ? '关闭导航' : '打开导航'} aria-expanded={open} aria-controls="workbench-navigation" onClick={() => setOpen(!open)}>{open ? <CloseOutlined /> : <MenuOutlined />}</button>
+      <button ref={toggleRef} type="button" className="wb-menu-toggle" aria-label={open ? '关闭导航' : '打开导航'} aria-expanded={open} aria-controls="workbench-navigation" onClick={() => setOpen(!open)}>{open ? <CloseOutlined /> : <MenuOutlined />}</button>
     </div>
-    {open && <button className="wb-nav-backdrop" aria-label="关闭导航遮罩" onClick={() => setOpen(false)} />}
-    <aside id="workbench-navigation" className={`wb-sidebar ${open ? 'is-open' : ''}`}>
+    {open && <button type="button" className="wb-nav-backdrop" aria-label="关闭导航遮罩" tabIndex={-1} onClick={() => { setOpen(false); toggleRef.current?.focus() }} />}
+    <aside ref={navRef} id="workbench-navigation" className={`wb-sidebar ${open ? 'is-open' : ''}`}>
       <Link href="/" prefetch={false} className="wb-brand" onClick={() => setOpen(false)}><span className="wb-brand-mark"><BrandMark /></span><span><strong>{APP_NAME}</strong><small>系统关系与依据</small></span></Link>
       <div className="wb-nav-section-label">工作区</div>
       <nav aria-label="主导航">

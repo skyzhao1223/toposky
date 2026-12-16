@@ -77,3 +77,13 @@
 恢复后重跑全部门禁：`validate`、`tsc`、`lint`、`npm test`、`report:quality`、`notices:check`、`git diff --check`、生产构建、根路径与子路径静态演示构建，结果与丢失前一致。回放 0 失败且全部既有测试通过，是重建正确性的主要依据；原逐文件审计哈希随工作树丢失，未能做逐字节比对。恢复轮未重新做人工视觉评分。
 
 本次公开推送后，远端 CI（密钥扫描、校验与测试、生产构建）、Docker（构建与冒烟测试）、Pages（演示构建）均已在同一提交上通过；链接巡检的排除清单已按实际可达性修正。本记录保留历史口径，最新远端结果以 Actions 页面为准。
+
+## 2026-12-16 三轮审查修复
+
+公开仓只读审查（引擎/API、UI 与可访问性、工程与文档）后的修复分三次提交推送：
+
+1. **治理与信任**：去掉校验器里的供应商名启发式（改按 `contract.kind` 机制归类）、演示数据里的真实邮箱、幻影脚本与无消费方变量；配置面板在只读来源下禁用编辑且不再提示假成功；节点/关系 id 拒绝原型保留键，`pendingData` 走枚举校验，标签与统计改用无原型对象；新增路由级与根级 error boundary；影响面改为按深度分层枚举并输出 `completeThroughDepth`。
+2. **口径与一致性**：runtime 与 CLI 校验器对齐业务线词表与 `entryRoutes` 引用（含 parity 测试）；无 git 审计时用内容指纹做乐观锁版本，`restore` 推进版本并发布到共享 store；`impact` API 增加结构守卫、503 语义与 `dataVersion`；版本 diff 覆盖全部集合、键序归一、缺快照 404；schema 放宽 `category`、补 `access`；PUT 增加 5 MiB 上限与 413/400/500 分级；文档把 CI 叙述改为实测结果，修正架构页/数据模型/PR 模板，启用 Discussions 并补 topics。
+3. **遗留页收敛**：processes/assets/flows 接上加载失败态；390px 下改为纵向堆叠；div-as-button 改真实按钮并补 `aria-pressed`/`aria-current`；内链改 `next/link`；`/topology?node=` 真正选中并居中；补跳转主内容链接、每路由标题、抽屉 Esc 关闭与焦点回收、图谱 Popover 键盘触发、reduced-motion 下镜头动画时长为 0；导出 Markdown 转义 HTML/链接/反斜杠；服务端按 mtime+size 缓存解析与校验；提升遗留页字号下限、对比度与 antd 组件弃用属性。
+
+验证：`validate`、`tsc`、`lint`、`npm test` **239/239**、`report:quality`、`notices:check`（150 项）、`git diff --check`、生产构建、根路径与子路径静态演示构建（11 页 / 487 条本地引用 / 0 API）全部通过。真实浏览器在 1440×900 与 390×844 下复检改动页：无横向溢出、无加载失败图片；production 构建控制台无错误。开发模式下 antd 对未挂载 Drawer 表单实例给出 `useForm` 警告（生产构建不存在），已记录为已知开发期提示。

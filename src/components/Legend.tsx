@@ -26,14 +26,14 @@ function Legend() {
         <span className="text-xs font-semibold text-gray-600">图例</span>
         <button
           onClick={() => setCollapsed(true)}
-          className="text-[10px] text-gray-400 hover:text-gray-600 leading-none transition-colors"
+          className="text-[11px] text-gray-400 hover:text-gray-600 leading-none transition-colors"
         >
           收起 ◂
         </button>
       </div>
 
       <div className="mb-2.5">
-        <div className="text-[10px] text-gray-400 mb-1.5 uppercase tracking-wider">架构分层</div>
+        <div className="text-[11px] text-gray-400 mb-1.5 uppercase tracking-wider">架构分层</div>
         <div className="space-y-1.5">
           {layerEntries.map(([key, label]) => (
             <div key={key} className="flex items-center gap-2">
@@ -45,7 +45,7 @@ function Legend() {
       </div>
 
       <div className="pt-2 border-t border-gray-100">
-        <div className="text-[10px] text-gray-400 mb-1.5 uppercase tracking-wider">连线类型</div>
+        <div className="text-[11px] text-gray-400 mb-1.5 uppercase tracking-wider">连线类型</div>
         <div className="space-y-1.5">
           {relationEntries.map(([key, label]) => (
             <div key={key} className="flex items-center gap-2">

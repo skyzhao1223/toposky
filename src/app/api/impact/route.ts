@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 import type { TopologyData } from '../../../types'
 import {
   IMPACT_CAVEATS,
@@ -11,12 +10,8 @@ import {
   summarizeImpact,
 } from '../../../lib/impact.ts'
 
-import { requireDataFile } from '../../../lib/dataPath.ts'
 import { currentVersion } from '../../../lib/gitStore.ts'
-
-function readData(): TopologyData {
-  return JSON.parse(fs.readFileSync(requireDataFile().file, 'utf-8')) as TopologyData
-}
+import { readTopologyCached } from '../../../lib/topologyReadCache.ts'
 
 /** 轻量结构守卫：只确认计算需要的顶层容器，避免「可解析但结构非法」被算成 500 */
 function hasAnalyzableShape(data: unknown): data is TopologyData {
@@ -48,7 +43,7 @@ export async function GET(request: Request) {
       )
     }
 
-    const data = readData()
+    const { data } = readTopologyCached()
     // 与 GET /api/topology 同一语义：结构非法是 503（数据不可用），不是分析器的 500
     if (!hasAnalyzableShape(data)) {
       return Response.json(

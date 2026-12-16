@@ -245,3 +245,39 @@ a.wb-button { border: 1px solid var(--wb-line); background: #fff; border-radius:
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(0, 0, 0, 0.2);
 }
+
+/* 跳转主内容：默认隐藏，获得焦点时才出现（不能只靠 visibility:hidden，那会让焦点丢失） */
+.wb-skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--wb-border, #dce4ef);
+  color: #1d4ed8;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+.wb-skip-link:focus-visible { top: 12px; }
+
+/* 遗留页用 Tailwind gray 承担正文时对比度不足（gray-400 约 2.5:1、gray-300 约 1.5:1）。
+   这里把两档统一提到 --wb-muted 的可读档位；图标/分隔用的浅灰另有 border/line token，
+   不受影响。新代码请直接用 --wb-muted 或 .wb-muted。 */
+.text-gray-400 { color: #53657d; }
+.text-gray-300 { color: #5f7189; }
+
+/* antd 实心 Tag 自带浅色文字，浅底上常低于 3:1；保留底色区分，文字统一用深色 */
+.ant-tag.ant-tag-filled, .ant-tag { color: #1f2a37 !important; }
+/* 输入框占位符默认偏浅，提升到可读档位 */
+.ant-input::placeholder, .ant-input-affix-wrapper input::placeholder { color: #5f7189; }
+
+/* Tailwind 的 400/500 档语义色在白底上低于 3:1；正文/数字用加深档，颜色语义保留 */
+.text-green-500 { color: #15803d; }
+.text-orange-500 { color: #b45309; }
+.text-red-500 { color: #b91c1c; }
+
+/* React Flow 自带署名链接（保留署名，只把它提升到可读字号/对比度） */
+.react-flow__attribution { font-size: 11px !important; }
+.react-flow__attribution a { color: #53657d !important; font-size: 11px !important; }

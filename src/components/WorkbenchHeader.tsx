@@ -22,10 +22,10 @@ export default function WorkbenchHeader() {
       <div className="wb-breadcrumb"><span>TopoSky</span><span aria-hidden="true">/</span><strong>{TITLES[path] || '工作区'}</strong></div>
       <div className="wb-topbar-actions">
         <span className={`wb-source-pill ${error ? 'is-error' : ''}`} title={source.display}>
-          {source.readonly ? <LockOutlined /> : <FileTextOutlined />}
+          {source.readonly ? <LockOutlined aria-label="只读来源" /> : <FileTextOutlined />}
           {error ? '数据加载失败' : label}
         </span>
-        {source.readonly && status !== 'idle' && <span className="wb-readonly-label">只读</span>}
+        {source.readonly && status !== 'idle' && <span className="wb-readonly-label" aria-label="当前来源只读，不会写回实例">只读</span>}
         <Link href="/connect" className="wb-topbar-link" prefetch={false}><SafetyCertificateOutlined /> 接入与存储边界</Link>
       </div>
     </header>

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { Alert, Button, Empty, Input, Popconfirm, Select, Space, Statistic, Tabs, Tag, Typography, Upload } from 'antd'
+import { Alert, Button, Empty, Input, Popconfirm, Select, Space, Spin, Statistic, Tabs, Tag, Typography, Upload } from 'antd'
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { useTopology } from '@/hooks/useTopology'
 import { MAX_TOPOLOGY_BYTES } from '@/lib/onboarding'
@@ -166,7 +166,7 @@ export default function ConnectPage() {
           <Typography.Text>{source.display}{status === 'idle' ? '（尚未加载）' : ''}</Typography.Text>
         </Space>
         {error && <Alert type="error" showIcon title="来源加载失败" description={error} action={<Button className="wb-button" onClick={refresh} loading={loading}>明确重试</Button>} />}
-        {status === 'idle' ? <Empty description="选择或粘贴 JSON 开始；也可填入严格虚构的最小样例。" /> : <>
+        {loading && status !== 'ready' ? <div className="wb-panel-inline" role="status" aria-live="polite"><Spin size="small" /> 正在读取来源，统计在加载完成前不显示。</div> : status === 'idle' ? <Empty description="选择或粘贴 JSON 开始；也可填入严格虚构的最小样例。" /> : error ? <Empty description="来源加载失败，未展示统计；请重试或先校验一份本地 JSON。" /> : <>
           <Space wrap size="large">
             <Statistic title="节点" value={data.nodes.length} />
             <Statistic title="关系" value={data.relations.length} />

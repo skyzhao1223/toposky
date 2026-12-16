@@ -5,15 +5,11 @@ import { validateTopology } from '@/lib/validateTopology'
 import { commitData, currentVersion } from '@/lib/gitStore'
 import { ensureWritableDataFile, requireDataFile } from '@/lib/dataPath'
 import { MAX_TOPOLOGY_BYTES } from '@/lib/onboarding'
+import { invalidateTopologyReadCache, readTopologyCached } from '@/lib/topologyReadCache'
 
 const VERSION_HEADER = 'X-Topology-Version'
 const SOURCE_HEADER = 'X-Topology-Source'
 const DEMO_HEADER = 'X-Topology-Demo'
-
-function readData(): TopologyData {
-  const raw = fs.readFileSync(requireDataFile().file, 'utf-8')
-  return JSON.parse(raw)
-}
 
 function writeData(data: TopologyData) {
   fs.writeFileSync(ensureWritableDataFile(), JSON.stringify(data, null, 2), 'utf-8')
@@ -22,8 +18,9 @@ function writeData(data: TopologyData) {
 export async function GET() {
   try {
     const loc = requireDataFile()
-    const data = readData()
-    if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.relations) || !validateTopology(data).ok) {
+    // 解析与全量校验都走「路径 + mtime + size」缓存：文件没变就不重复计算
+    const { data, validation } = readTopologyCached(validateTopology)
+    if (!Array.isArray(data.nodes) || !Array.isArray(data.relations) || !validation?.ok) {
       throw new Error('Invalid topology data')
     }
     const version = currentVersion()
@@ -109,6 +106,7 @@ export async function PUT(request: Request) {
 
     // 3) 落盘 + 提交本地 git（保存即一次 commit，形成审计历史）
     writeData(data)
+    invalidateTopologyReadCache()
     const commit = commitData(author, email, message)
 
     return NextResponse.json({

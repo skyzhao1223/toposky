@@ -36,7 +36,7 @@ function LinkItem({ icon, label, url }: { icon: string; label: string; url: stri
       >
         <span>{icon}</span>
         <span>{label}</span>
-        <LinkOutlined className="text-[10px] opacity-50" />
+        <LinkOutlined className="text-[11px] opacity-50" />
       </a>
     </Tooltip>
   )
@@ -104,7 +104,7 @@ function SystemNodeComponent(props: NodeProps) {
                   {c.email && <a href={`mailto:${c.email}`} className="hover:text-blue-600">{c.email}</a>}
                   {c.im && <span>{c.im}</span>}
                 </div>
-                {c.note && <div className="text-[10px] text-gray-400">{c.note}</div>}
+                {c.note && <div className="text-[11px] text-gray-400">{c.note}</div>}
               </div>
             ))}
           </div>
@@ -135,10 +135,10 @@ function SystemNodeComponent(props: NodeProps) {
     <Popover
       content={popoverContent}
       title={<span className="font-medium">{data.name}</span>}
-      trigger="hover"
+      trigger={['hover', 'focus']}
       mouseEnterDelay={0.4}
       mouseLeaveDelay={0.3}
-      overlayInnerStyle={{ padding: '12px 16px' }}
+      styles={{ container: { padding: '12px 16px' } }}
     >
       <div
         className="px-2.5 py-1.5 bg-white border-2 rounded-lg min-w-[88px] max-w-[130px] text-center cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 relative"
@@ -150,13 +150,13 @@ function SystemNodeComponent(props: NodeProps) {
             {data.flowStep}
           </span>
         )}
-        <div className="font-medium text-xs leading-tight flex items-center justify-center gap-1" style={{ color }}>
+        <div className="font-medium text-xs leading-tight flex items-center justify-center gap-1" style={{ color: '#1f2a37' }}>
           {statusColor && <Badge color={statusColor} className="flex-shrink-0" />}
-          <span className="truncate">{data.name}</span>
+          <span className="truncate" title={data.name}>{data.name}</span>
         </div>
         <span
-          className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[8px] leading-none px-1 py-0.5 rounded-full border bg-white whitespace-nowrap"
-          style={{ color: SCOPE_COLORS[scope], borderColor: `${SCOPE_COLORS[scope]}55` }}
+          className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[11px] leading-none px-1 py-0.5 rounded-full border bg-white whitespace-nowrap"
+          style={{ color: '#334155', borderColor: `${SCOPE_COLORS[scope]}88` }}
         >
           {SCOPE_LABELS[scope]}
         </span>

@@ -105,8 +105,9 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
       const info = node.environments?.[env]
       envFields.forEach((f) => { values[`env_${env}_${f}`] = info?.[f] })
     })
-    nodeForm.setFieldsValue(values)
     setNodeDrawerOpen(true)
+    // 先挂载表单再填值：抽屉未挂载时 setFieldsValue 会触发 useForm 未连接告警
+    requestAnimationFrame(() => nodeForm.setFieldsValue(values))
   }
 
   const handleDeleteNode = (id: string) => {
@@ -330,7 +331,7 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
         if (envs.length === 0) return <span className="text-gray-300">全部</span>
         return (
           <Space size={2} wrap>
-            {envs.map((e) => <Tag key={e} className="!text-[10px] !px-1 !py-0">{ENV_LABELS[e]}</Tag>)}
+            {envs.map((e) => <Tag key={e} className="!text-[11px] !px-1 !py-0">{ENV_LABELS[e]}</Tag>)}
           </Space>
         )
       },
@@ -735,7 +736,7 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
         title={editingNode ? '编辑系统' : '添加系统'}
         open={nodeDrawerOpen}
         onClose={() => setNodeDrawerOpen(false)}
-        width={520}
+        style={{ width: 520 }}
         extra={
           <Button type="primary" onClick={handleNodeSubmit}>
             保存
@@ -885,7 +886,7 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
         title={editingRelation ? '编辑关系' : '添加关系'}
         open={edgeDrawerOpen}
         onClose={() => setEdgeDrawerOpen(false)}
-        width={400}
+        style={{ width: 400 }}
         extra={
           <Button type="primary" onClick={handleRelationSubmit}>
             保存
@@ -946,7 +947,7 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
         title={editingBl ? '编辑业务线' : '添加业务线'}
         open={blDrawerOpen}
         onClose={() => setBlDrawerOpen(false)}
-        width={420}
+        style={{ width: 420 }}
         extra={<Button type="primary" onClick={handleBlSubmit}>保存</Button>}
       >
         <Form form={blForm} layout="vertical" size="small">
@@ -985,7 +986,7 @@ export default function ConfigPanel({ data, onChange, readOnly = false, selected
         title={editingBlGroup ? '编辑业务线分组' : '添加业务线分组'}
         open={blGroupDrawerOpen}
         onClose={() => setBlGroupDrawerOpen(false)}
-        width={420}
+        style={{ width: 420 }}
         extra={<Button type="primary" onClick={handleBlGroupSubmit}>保存</Button>}
       >
         <Form form={blGroupForm} layout="vertical" size="small">

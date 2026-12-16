@@ -131,7 +131,7 @@ export default function FilterToolbar({
         />
 
         {activeFilterCount > 0 && (
-          <span className="text-[10px] text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">
+          <span className="text-[11px] text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">
             {activeFilterCount}
           </span>
         )}
@@ -171,13 +171,15 @@ export default function FilterToolbar({
           />
         )}
 
-        <div
+        <button
+          type="button"
+          aria-pressed={archMode}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md cursor-pointer transition-all ${archMode ? 'bg-blue-500 text-white shadow-sm' : 'text-gray-500 hover:bg-gray-100 border border-transparent hover:border-gray-200'}`}
           onClick={() => onArchModeChange(!archMode)}
         >
           <DeploymentUnitOutlined className="text-xs" />
           <span className="text-xs font-medium whitespace-nowrap">架构图</span>
-        </div>
+        </button>
       </div>
     </div>
   )

@@ -20,6 +20,11 @@ import type { Node, Edge, ReactFlowInstance } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { ProcessCatalog, ProcessDomain, ProcessHost } from '@/types'
 
+/** JS 驱动的镜头动画不受 CSS 的 reduced-motion 覆盖，只能在这里传 0 */
+const cameraDuration = (ms: number) =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms
+
+
 interface ProcessNodeData extends Record<string, unknown> {
   label?: string
   color?: string
@@ -34,7 +39,7 @@ function HostTag({ host, label, color }: { host?: ProcessHost; label?: string; c
   if (host && color) {
     return (
       <span
-        className="px-1 py-0.5 rounded text-[9px] leading-none font-medium"
+        className="px-1 py-0.5 rounded text-[11px] leading-none font-medium"
         style={{ color, backgroundColor: `${color}14`, border: `1px solid ${color}40` }}
       >
         {label || host}
@@ -42,7 +47,7 @@ function HostTag({ host, label, color }: { host?: ProcessHost; label?: string; c
     )
   }
   return (
-    <span className="px-1 py-0.5 rounded text-[9px] leading-none text-gray-300 bg-gray-50 border border-gray-100">
+    <span className="px-1 py-0.5 rounded text-[11px] leading-none text-gray-300 bg-gray-50 border border-gray-100">
       待标注
     </span>
   )
@@ -63,11 +68,11 @@ function ProcessNodeComponent({ data }: NodeProps) {
         <span className="text-[12px] font-medium text-gray-800 truncate">{d.label}</span>
       </div>
       <div className="flex items-center justify-between mt-1">
-        <span className="text-[9px] text-gray-400 font-mono">{d.id as string}</span>
+        <span className="text-[11px] text-gray-400 font-mono">{d.id as string}</span>
         <span className="flex items-center gap-1">
           <HostTag host={d.host} label={d.hostLabel} color={d.hostColor} />
           {d.linked && (
-            <span className="flex items-center gap-0.5 text-[9px] text-green-600">
+            <span className="flex items-center gap-0.5 text-[11px] text-green-600">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
             </span>
           )}
@@ -292,7 +297,7 @@ const ProcessGraph = ({
       const rf = rfRef.current
       if (!rf) return
       const n = rf.getNode(selectedId)
-      if (n) rf.fitView({ nodes: [n], padding: 0.5, duration: 400, maxZoom: 1.3 })
+      if (n) rf.fitView({ nodes: [n], padding: 0.5, duration: cameraDuration(400), maxZoom: 1.3 })
     }, 120)
     return () => clearTimeout(t)
   }, [selectedId])
@@ -360,7 +365,7 @@ const ProcessGraph = ({
             {showAll ? '仅看选中连线' : '显示全部连线'}
           </button>
           {!showAll && (
-            <div className="mt-1.5 text-[10px] text-gray-400 bg-white/80 rounded px-2 py-1 border border-gray-100">
+            <div className="mt-1.5 text-[11px] text-gray-400 bg-white/80 rounded px-2 py-1 border border-gray-100">
               悬停/点击流程只显示它的上下游连线
             </div>
           )}

@@ -74,7 +74,7 @@ function FieldTable({ rows }: { rows: FieldRow[] }) {
       render: (_, r) => (
         <div>
           <div className="font-medium text-gray-800 text-[13px]">{r.label}</div>
-          <div className="text-[10px] text-gray-400 font-mono">{r.key}</div>
+          <div className="text-[11px] text-gray-400 font-mono">{r.key}</div>
         </div>
       ),
     },
@@ -343,7 +343,7 @@ export default function MetadataPage() {
       { key: 'links', label: '相关链接', desc: 'repo/ones/wiki/ci/monitoring', surface: 'full', where: '节点悬浮、右键菜单', filled: filledCount(n, (x) => x.links), total: t },
       { key: 'environments', label: '环境', desc: 'dev/test/staging/production 状态与版本', surface: 'full', where: '节点悬浮、资产详情、生产健康', filled: filledCount(n, (x) => x.environments), total: t },
       { key: 'color', label: '自定义颜色', desc: '节点自定义配色（当前未启用）', surface: 'hidden', where: '—（配色由分类/业务线决定）', filled: filledCount(n, (x) => x.color), total: t },
-      { key: 'position', label: '坐标', desc: '拓扑图布局位置（拖拽持久化）', surface: 'partial', where: '拓扑图拖拽保存', filled: filledCount(n, (x) => x.position), total: t },
+      { key: 'position', label: '坐标', desc: '布局坐标（当前图不可拖拽，仅读取已有值）', surface: 'partial', where: '布局自动计算，坐标只读', filled: filledCount(n, (x) => x.position), total: t },
     ]
   }, [data.nodes])
 
@@ -431,7 +431,7 @@ export default function MetadataPage() {
       render: (name: string, r) => (
         <div>
           <div className="text-[13px] text-gray-800">{name}</div>
-          <div className="text-[10px] text-gray-400 font-mono">{r.id}</div>
+          <div className="text-[11px] text-gray-400 font-mono">{r.id}</div>
         </div>
       ),
     },
@@ -505,8 +505,8 @@ export default function MetadataPage() {
               <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[ev.confidence] }} />
               <span style={{ color: CONFIDENCE_COLORS[ev.confidence] }}>{CONFIDENCE_LABELS[ev.confidence]}</span>
             </span>
-            {!ev.verified && <span className="text-[10px] text-orange-500">未核实</span>}
-            {ev.needsReview && <span className="text-[10px] text-gray-400">需复核</span>}
+            {!ev.verified && <span className="text-[11px] text-orange-500">未核实</span>}
+            {ev.needsReview && <span className="text-[11px] text-gray-400">需复核</span>}
           </div>
         )
       },
@@ -518,7 +518,7 @@ export default function MetadataPage() {
         return (
           <div className="text-[11px] leading-tight" title={ev.headline + (ev.note ? '\n' + ev.note : '')}>
             <div className="text-gray-600">{ev.kindLabel || '无来源'} · {ev.verdictLabel || '未核实'}</div>
-            {ev.ref && <code className="text-gray-400 text-[10px] break-all">{ev.ref}</code>}
+            {ev.ref && <code className="text-gray-400 text-[11px] break-all">{ev.ref}</code>}
           </div>
         )
       },
@@ -546,7 +546,7 @@ export default function MetadataPage() {
       render: (_, r) => (
         <div>
           <Input size="small" value={r.name} onChange={(e) => updateFlow(r.id, { name: e.target.value })} />
-          <div className="text-[10px] text-gray-400 font-mono mt-0.5">{r.id}</div>
+          <div className="text-[11px] text-gray-400 font-mono mt-0.5">{r.id}</div>
         </div>
       ),
     },
@@ -589,7 +589,7 @@ export default function MetadataPage() {
           description="将同时清理流程目录中对它的引用"
           onConfirm={() => deleteFlow(r.id)}
         >
-          <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+          <Button type="link" size="small" danger aria-label="删除业务流" icon={<DeleteOutlined />} />
         </Popconfirm>
       ),
     },
@@ -601,7 +601,7 @@ export default function MetadataPage() {
       render: (_, r) => (
         <div>
           <Input size="small" value={r.name} onChange={(e) => updateProcess(r.id, { name: e.target.value })} />
-          <div className="text-[10px] text-gray-400 font-mono mt-0.5">{r.id}</div>
+          <div className="text-[11px] text-gray-400 font-mono mt-0.5">{r.id}</div>
         </div>
       ),
     },
@@ -647,7 +647,7 @@ export default function MetadataPage() {
           description="将同时清理流程依赖中对它的引用"
           onConfirm={() => deleteProcess(r.id)}
         >
-          <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+          <Button type="link" size="small" danger aria-label="删除流程" icon={<DeleteOutlined />} />
         </Popconfirm>
       ),
     },
@@ -885,7 +885,7 @@ export default function MetadataPage() {
                           title: '操作', key: 'action', width: 70,
                           render: (_, __, i) => (
                             <Popconfirm title="确定删除该依赖？" onConfirm={() => deleteDependency(i!)}>
-                              <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+                              <Button type="link" size="small" danger aria-label="删除依赖" icon={<DeleteOutlined />} />
                             </Popconfirm>
                           ),
                         },
@@ -903,7 +903,7 @@ export default function MetadataPage() {
         title={editingFlow ? `编辑步骤 · ${editingFlow.name}` : '编辑步骤'}
         open={!!editingFlowId}
         onClose={() => setEditingFlowId(null)}
-        width={520}
+        style={{ width: 520 }}
         extra={<Button type="primary" onClick={() => setEditingFlowId(null)}>完成</Button>}
       >
         {editingFlow && (
@@ -920,7 +920,7 @@ export default function MetadataPage() {
                   className="flex-1" size="small" placeholder="步骤说明" value={s.label}
                   onChange={(e) => setSteps(editingFlow.steps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
                 />
-                <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setSteps(editingFlow.steps.filter((_, j) => j !== i))} />
+                <Button size="small" type="text" danger aria-label="删除步骤" icon={<DeleteOutlined />} onClick={() => setSteps(editingFlow.steps.filter((_, j) => j !== i))} />
               </div>
             ))}
             <Button type="dashed" block icon={<PlusOutlined />} onClick={() => setSteps([...(editingFlow.steps || []), { nodeId: '', label: '' }])}>

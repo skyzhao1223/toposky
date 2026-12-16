@@ -49,3 +49,22 @@ test('isolated valid focus is zero candidates, not proof of absence', () => {
   assert.match(report, /去重候选节点：0/)
   assert.match(report, /不证明没有真实依赖/)
 })
+
+test('导出不会把外部文本当 HTML 或链接执行，反斜杠+管道不破坏表格', () => {
+  const hostile = {
+    nodes: [
+      node('a', '<img src=x onerror=alert(1)>'),
+      node('b', '[click](https://evil.example.invalid)'),
+      node('c', 'a\\|b`code`'),
+    ],
+    relations: [relation('ab', 'a', 'b'), relation('bc', 'b', 'c')],
+  }
+  const report = buildImpactReport(hostile, computeImpact(hostile, 'a', 3), '2026-11-18T00:00:00Z')
+  // 关键断言：不允许出现**未被转义**的原始 HTML / 链接语法
+  assert.doesNotMatch(report, /(^|[^\\])<img src=x/)
+  assert.doesNotMatch(report, /(^|[^\\])\]\(https:\/\/evil/)
+  assert.match(report, /\\<img src=x onerror=alert\(1\)\\>/)
+  assert.match(report, /\\\[click\\\]/)
+  // 反斜杠先被转义：原文 a\|b 输出为 a\\\|b，渲染后仍是字面 a\|b，不会变成列分隔
+  assert.match(report, /a\\\\\\\|b/)
+})

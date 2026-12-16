@@ -7,11 +7,12 @@ import type { ColumnsType } from 'antd/es/table'
 import { SystemRelation, SystemNode, SystemLayer, AppType, LAYER_LABELS, LAYER_COLORS, nodeLayer, deriveScope, SCOPE_LABELS, SCOPE_COLORS, NodeScope, APP_TYPE_LABELS, ENV_LABELS, buildBusinessLineMaps, buildDomainMaps, STATUS_LABELS, STATUS_COLORS, EnvStatus, CONFIDENCE_COLORS, CONFIDENCE_LABELS, PENDING_DATA_LABELS } from '@/types'
 import { describeEvidence } from '@/lib/evidence'
 import { useTopology } from '@/hooks/useTopology'
+import DataLoadFailure from '@/components/DataLoadFailure'
 
 const { Title, Paragraph } = Typography
 
 export default function AssetsPage() {
-  const { data, loading } = useTopology()
+  const { data, loading, error, refresh } = useTopology()
   const domainMaps = useMemo(() => buildDomainMaps(data), [data])
   const [search, setSearch] = useState('')
   const [selectedLayer, setSelectedLayer] = useState<string | undefined>()
@@ -74,7 +75,7 @@ export default function AssetsPage() {
       render: (_, n) => (
         <div>
           <div className="font-medium text-gray-800">{n.name}</div>
-          <div className="text-[10px] text-gray-400">{n.id}</div>
+          <div className="text-[11px] text-gray-400">{n.id}</div>
         </div>
       ),
     },
@@ -82,7 +83,7 @@ export default function AssetsPage() {
       title: '业务线', dataIndex: 'businessLine', key: 'businessLine', width: 120,
       render: (bl) =>
         bl ? (
-          <Tag style={{ color: blMaps.colors[bl], borderColor: `${blMaps.colors[bl]}55`, backgroundColor: `${blMaps.colors[bl]}0D` }}>
+          <Tag style={{ color: '#1f2a37', borderColor: `${blMaps.colors[bl]}88`, backgroundColor: `${blMaps.colors[bl]}14` }}>
             {blMaps.labels[bl]}
           </Tag>
         ) : '-',
@@ -90,13 +91,13 @@ export default function AssetsPage() {
     {
       title: '层级', dataIndex: 'layer', key: 'layer', width: 110,
       render: (l: SystemLayer) =>
-        l ? <span style={{ color: LAYER_COLORS[l] }}>{LAYER_LABELS[l]}</span> : '-',
+        l ? <span style={{ color: '#1f2a37' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 6, backgroundColor: LAYER_COLORS[l] }} />{LAYER_LABELS[l]}</span> : '-',
     },
     {
       title: '粒度', key: 'scope', width: 90,
       render: (_: unknown, n: SystemNode) => {
         const s = deriveScope(nodeLayer(n), n.appType)
-        return <span style={{ color: SCOPE_COLORS[s] }}>{SCOPE_LABELS[s]}</span>
+        return <span style={{ color: '#1f2a37' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 99, marginRight: 6, backgroundColor: SCOPE_COLORS[s] }} />{SCOPE_LABELS[s]}</span>
       },
     },
     {
@@ -123,8 +124,8 @@ export default function AssetsPage() {
         prod ? (
           <Space size={4}>
             <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: STATUS_COLORS[prod.status as EnvStatus] }} />
-            <span style={{ color: STATUS_COLORS[prod.status as EnvStatus] }}>{STATUS_LABELS[prod.status as EnvStatus]}</span>
-            {prod.version && <span className="text-[10px] text-gray-300">v{prod.version}</span>}
+            <span style={{ color: '#1f2a37' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 99, marginRight: 6, backgroundColor: STATUS_COLORS[prod.status as EnvStatus] }} />{STATUS_LABELS[prod.status as EnvStatus]}</span>
+            {prod.version && <span className="text-[11px] text-gray-300">v{prod.version}</span>}
           </Space>
         ) : '-',
     },
@@ -150,6 +151,7 @@ export default function AssetsPage() {
   }
 
   if (loading) return <div className="h-full flex items-center justify-center"><Spin size="large" description="加载中..." /></div>
+  if (error) return <DataLoadFailure error={error} onRetry={refresh} />
 
   return (
     <div className="h-full flex flex-col bg-gray-50 p-6">
@@ -214,7 +216,7 @@ export default function AssetsPage() {
         title={selectedDetail?.node.name}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={360}
+        style={{ width: 360 }}
       >
         {selectedDetail && (
           <div className="space-y-4">
@@ -246,7 +248,7 @@ export default function AssetsPage() {
                           {c.email && <a href={`mailto:${c.email}`} className="text-blue-500 hover:underline">{c.email}</a>}
                           {c.im && <span>{c.im}</span>}
                         </div>
-                        {c.note && <div className="text-[10px] text-gray-400">{c.note}</div>}
+                        {c.note && <div className="text-[11px] text-gray-400">{c.note}</div>}
                       </div>
                     ))}
                   </div>
@@ -285,16 +287,16 @@ export default function AssetsPage() {
               <div>
                 <div className="text-sm font-medium text-gray-700 mb-2">
                   入口路由（{selectedDetail.entries.length}）
-                  <span className="text-[10px] text-gray-400 ml-2">来自网关转发规则</span>
+                  <span className="text-[11px] text-gray-400 ml-2">来自网关转发规则</span>
                 </div>
                 <Space orientation="vertical" size={2} className="w-full">
                   {selectedDetail.entries.map((e, i) => (
                     <div key={e.env + e.domain + e.path + i} className="text-[11px] flex items-center gap-1.5 flex-wrap">
-                      <Tag className="!text-[10px] !px-1 !py-0 !mr-0">{e.env}</Tag>
+                      <Tag className="!text-[11px] !px-1 !py-0 !mr-0">{e.env}</Tag>
                       <span className="text-gray-700">{e.domain}</span>
                       <code className="text-gray-500">{e.path}</code>
                       {e.https === false && (
-                        <Tag color="orange" className="!text-[10px] !px-1 !py-0 !mr-0">未强制 HTTPS</Tag>
+                        <Tag color="orange" className="!text-[11px] !px-1 !py-0 !mr-0">未强制 HTTPS</Tag>
                       )}
                     </div>
                   ))}
@@ -303,10 +305,15 @@ export default function AssetsPage() {
             )}
 
             <div className="flex items-center gap-2 flex-wrap">
-              <Switch size="small" checked={onlyVerified} onChange={setOnlyVerified} />
+              <Switch
+                size="small"
+                checked={onlyVerified}
+                onChange={setOnlyVerified}
+                aria-label="只看已核实（有核实结论的关系）"
+              />
               <span className="text-xs text-gray-500">只看已核实（有核实结论的关系）</span>
               {onlyVerified && (
-                <span className="text-[10px] text-gray-400">
+                <span className="text-[11px] text-gray-400">
                   上游 {selectedDetail.ups.length}/{selectedDetail.total.ups} · 下游 {selectedDetail.downs.length}/{selectedDetail.total.downs}
                 </span>
               )}
@@ -319,15 +326,15 @@ export default function AssetsPage() {
                   <div key={u.id}>
                     <Button type="link" size="small" className="!p-0 !h-auto !text-left" onClick={() => openDetail(u.id)}>
                       <span className="text-blue-400">↑ </span>{nodeMap.get(u.id)?.name || u.id}
-                      <span className="text-[10px] text-gray-300 ml-1">{u.label}</span>
+                      <span className="text-[11px] text-gray-300 ml-1">{u.label}</span>
                     </Button>
                     {u.envs && u.envs.length > 0 && (
                       <span className="ml-2">
-                        {u.envs.map((e) => <Tag key={e} className="!text-[10px] !px-1 !py-0 !mr-1">{ENV_LABELS[e]}</Tag>)}
+                        {u.envs.map((e) => <Tag key={e} className="!text-[11px] !px-1 !py-0 !mr-1">{ENV_LABELS[e]}</Tag>)}
                       </span>
                     )}
-                    {u.desc && <div className="text-[10px] text-gray-400 ml-4">${u.desc}</div>}
-                    <div className="text-[10px] ml-4 flex items-center gap-1" title={u.ev.headline}>
+                    {u.desc && <div className="text-[11px] text-gray-400 ml-4">${u.desc}</div>}
+                    <div className="text-[11px] ml-4 flex items-center gap-1" title={u.ev.headline}>
                       <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[u.ev.confidence] }} />
                       <span className="text-gray-400">
                         {CONFIDENCE_LABELS[u.ev.confidence]} · {u.ev.kindLabel || '无来源'} · {u.ev.verdictLabel || '未核实'}
@@ -349,15 +356,15 @@ export default function AssetsPage() {
                   <div key={d.id}>
                     <Button type="link" size="small" className="!p-0 !h-auto !text-left" onClick={() => openDetail(d.id)}>
                       <span className="text-green-500">↓ </span>{nodeMap.get(d.id)?.name || d.id}
-                      <span className="text-[10px] text-gray-300 ml-1">{d.label}</span>
+                      <span className="text-[11px] text-gray-300 ml-1">{d.label}</span>
                     </Button>
                     {d.envs && d.envs.length > 0 && (
                       <span className="ml-2">
-                        {d.envs.map((e) => <Tag key={e} className="!text-[10px] !px-1 !py-0 !mr-1">{ENV_LABELS[e]}</Tag>)}
+                        {d.envs.map((e) => <Tag key={e} className="!text-[11px] !px-1 !py-0 !mr-1">{ENV_LABELS[e]}</Tag>)}
                       </span>
                     )}
-                    {d.desc && <div className="text-[10px] text-gray-400 ml-4">${d.desc}</div>}
-                    <div className="text-[10px] ml-4 flex items-center gap-1" title={d.ev.headline}>
+                    {d.desc && <div className="text-[11px] text-gray-400 ml-4">${d.desc}</div>}
+                    <div className="text-[11px] ml-4 flex items-center gap-1" title={d.ev.headline}>
                       <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: CONFIDENCE_COLORS[d.ev.confidence] }} />
                       <span className="text-gray-400">
                         {CONFIDENCE_LABELS[d.ev.confidence]} · {d.ev.kindLabel || '无来源'} · {d.ev.verdictLabel || '未核实'}

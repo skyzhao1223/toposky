@@ -23,6 +23,11 @@ import type { ArchAxis } from './layouts'
 import { TopologyData, LAYER_COLORS, RELATION_LABELS, SystemLayer, EnvType, nodeLayer } from '@/types'
 import { ClusterMode } from './FilterToolbar'
 
+/** JS 驱动的镜头动画不受 CSS 的 reduced-motion 覆盖，只能在这里传 0 */
+const cameraDuration = (ms: number) =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms
+
+
 interface GroupNodeData extends Record<string, unknown> {
   label?: string
   color?: string
@@ -36,7 +41,7 @@ function GroupNodeComponent(props: NodeProps) {
     return (
       <div className="w-full h-full flex items-center justify-center rounded-xl pointer-events-none"
         style={{ backgroundColor: data.headerBg || 'transparent' }}>
-        <span className="text-sm font-bold tracking-wide" style={{ color: data.color || '#595959' }}>
+        <span className="text-sm font-bold tracking-wide" style={{ color: '#1f2a37' }}>
           {data.label}
         </span>
       </div>
@@ -119,7 +124,7 @@ const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGr
       if (!node) return
       const x = node.position.x + (node.width || 140) / 2
       const y = node.position.y + (node.height || 40) / 2
-      rf.setCenter(x, y, { zoom: 1.2, duration: 400 })
+      rf.setCenter(x, y, { zoom: 1.2, duration: cameraDuration(400) })
     },
   }), [])
 
@@ -257,7 +262,7 @@ const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGr
     if (!rf) return
     const matchingNodes = rf.getNodes().filter((n) => searchMatchIds.has(n.id))
     if (matchingNodes.length === 0) return
-    rf.fitView({ nodes: matchingNodes, duration: 300, padding: 0.5 })
+    rf.fitView({ nodes: matchingNodes, duration: cameraDuration(300), padding: 0.5 })
   }, [searchMatchIds])
 
   useEffect(() => {
@@ -476,7 +481,7 @@ const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGr
               >
                 <span className="text-gray-400 text-xs">📦</span>
                 打开仓库
-                <span className="ml-auto text-[10px] text-gray-300">↗</span>
+                <span className="ml-auto text-[11px] text-gray-300">↗</span>
               </a>
             )}
             {contextNode.links?.ones && (
@@ -489,7 +494,7 @@ const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGr
               >
                 <span className="text-gray-400 text-xs">📋</span>
                 打开 ONES
-                <span className="ml-auto text-[10px] text-gray-300">↗</span>
+                <span className="ml-auto text-[11px] text-gray-300">↗</span>
               </a>
             )}
             <div className="border-t border-gray-100 mt-0.5 pt-0.5">

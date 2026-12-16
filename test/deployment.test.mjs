@@ -111,6 +111,13 @@ function loadTopologyGET({ raw = JSON.stringify(topology), missing = false, vali
     '@/lib/validateTopology': { validateTopology: () => ({ ok: valid }) },
     '@/lib/gitStore': { currentVersion: () => 'version-test' },
     '@/lib/onboarding': { MAX_TOPOLOGY_BYTES: 5 * 1024 * 1024 },
+    '@/lib/topologyReadCache': {
+      readTopologyCached: (validate) => {
+        const data = JSON.parse(raw)
+        return { data, file: '/private/customer/topology.json', validation: validate ? validate(data) : undefined }
+      },
+      invalidateTopologyReadCache: () => {},
+    },
     '@/lib/dataPath': { requireDataFile: () => {
       if (missing) throw new Error('ENOENT /private/customer/topology.json')
       return { file: '/private/customer/topology.json', display: 'examples/demo/topology.json', isDemo: true }
@@ -262,4 +269,33 @@ test('push only validates Pages; deployment requires an explicit manual opt-in',
   assert.equal(workflow.jobs.build.steps.some((step) => step.uses?.startsWith('actions/configure-pages@')), false)
   assert.equal(workflow.jobs.build.steps.some((step) => step.uses?.startsWith('actions/deploy-pages@')), false)
   assert.equal(workflow.jobs.deploy.steps.some((step) => step.uses?.startsWith('actions/configure-pages@')), true)
+})
+
+test('读缓存按 mtime+size 失效，写入后显式失效', async () => {
+  const { readTopologyCached, invalidateTopologyReadCache } = await import('../src/lib/topologyReadCache.ts')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'topo-read-cache-'))
+  const file = path.join(dir, 'topology.json')
+  const previous = { TOPOLOGY_DATA: process.env.TOPOLOGY_DATA, TOPOLOGY_ROOT: process.env.TOPOLOGY_ROOT, TOPOLOGY_DATA_DIR: process.env.TOPOLOGY_DATA_DIR }
+  try {
+    process.env.TOPOLOGY_DATA = file
+    process.env.TOPOLOGY_ROOT = dir
+    delete process.env.TOPOLOGY_DATA_DIR
+    fs.writeFileSync(file, JSON.stringify({ nodes: [{ id: 'a' }], relations: [] }))
+    const calls = { n: 0 }
+    const validate = () => { calls.n += 1; return { ok: true } }
+    assert.equal(readTopologyCached(validate).data.nodes.length, 1)
+    assert.equal(readTopologyCached(validate).data.nodes.length, 1)
+    assert.equal(calls.n, 1, '文件没变时不应重复校验')
+
+    fs.writeFileSync(file, JSON.stringify({ nodes: [{ id: 'a' }, { id: 'b' }], relations: [] }))
+    assert.equal(readTopologyCached(validate).data.nodes.length, 2, 'mtime/size 变化必须失效')
+    assert.equal(calls.n, 2)
+
+    invalidateTopologyReadCache()
+    readTopologyCached(validate)
+    assert.equal(calls.n, 3, '写路径显式失效后必须重新读取')
+  } finally {
+    for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

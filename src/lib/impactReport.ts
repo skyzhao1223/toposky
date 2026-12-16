@@ -2,7 +2,16 @@ import type { TopologyData } from '../types'
 import { IMPACT_CAVEATS, collectContracts, collectOwners, collectRepos, nodeRef, summarizeImpact, dependencyPathNodeIds } from './impact.ts'
 import type { ImpactAnalysis, ImpactNode } from './impact.ts'
 
-const cell = (value: unknown) => String(value ?? '—').replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ')
+/**
+ * Markdown 单元格转义：数据里的节点名/备注来自外部输入。
+ * 只转义 `|` 不够——`<img onerror=…>` 会被部分渲染器执行，`[x](url)` 会变成链接，
+ * 反斜杠不先转义又会把 `\|` 变成字面反斜杠 + 分隔符，直接把表格拆坏。
+ */
+const cell = (value: unknown) =>
+  String(value ?? '—')
+    .replace(/\\/g, '\\\\')
+    .replace(/[|\[\]<>`]/g, (m) => `\\${m}`)
+    .replace(/[\r\n]+/g, ' ')
 
 /** Export is another consumer of the shared calculation, never a separate impact/evidence algorithm. */
 export function buildImpactReport(data: TopologyData, analysis: ImpactAnalysis, generatedAt = new Date().toISOString()): string {

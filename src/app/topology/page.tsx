@@ -22,6 +22,8 @@ import AuthorControl from '@/components/AuthorControl'
 import { fetchTopology, saveTopology, setTopology } from '@/services/topology'
 import { useTopology } from '@/hooks/useTopology'
 import { useAuthor } from '@/hooks/useAuthor'
+import { useSearchParams } from 'next/navigation'
+import { Suspense } from 'react'
 import { applySaveResult } from '@/utils/saveFeedback'
 import { DEMO_MODE } from '@/lib/demoMode'
 import DataLoadFailure from '@/components/DataLoadFailure'
@@ -31,7 +33,7 @@ import { describeEvidence, confidenceUsage, EVIDENCE_CAVEAT } from '@/lib/eviden
 const { Sider, Content } = Layout
 const { Title } = Typography
 
-export default function Home() {
+function TopologyPageInner() {
   const { data: shared, loading: sharedLoading, source, error: sharedError, refresh } = useTopology()
   const readOnly = DEMO_MODE || source.readonly
   const [data, setData] = useState<TopologyData>({ nodes: [], relations: [] })
@@ -51,6 +53,9 @@ export default function Home() {
   const [archAxis, setArchAxis] = useState<ArchAxis>('businessLine')
   const [edgeMode, setEdgeMode] = useState<EdgeMode>('related')
   const [currentEnv, setCurrentEnv] = useState<EnvType>('production')
+  const searchParams = useSearchParams()
+  const requestedNode = searchParams.get('node')
+  // 初始选中直接用查询参数推导，而不是在 effect 里 setState（后者会多一轮渲染）
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
   // 架构图交互状态：折叠层 / 聚焦列 / 跨层关系聚焦
@@ -192,6 +197,17 @@ export default function Home() {
     setSelectedNodeId(nodeId)
     graphRef.current?.centerNode(nodeId)
   }, [])
+
+  // 跨页链接 /topology?node=…：必须真的选中并居中，否则「关联系统」只打开一张未选中的图。
+  // 用 rAF 而不是同步 setState：避免 SSR 阶段没有查询参数、客户端有参数造成的 hydration 不一致。
+  useEffect(() => {
+    if (!requestedNode || !data.nodes.some((n) => n.id === requestedNode)) return
+    const raf = requestAnimationFrame(() => {
+      setSelectedNodeId(requestedNode)
+      graphRef.current?.centerNode(requestedNode)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [requestedNode, data.nodes])
 
   useEffect(() => {
     if (!hasChanges) return
@@ -335,7 +351,7 @@ export default function Home() {
               if (domainFlows.length === 0) return null
               return (
                 <div key={dom} className="flex items-center gap-1.5">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-medium flex items-center gap-1" style={{ color: domainMaps.colors[dom], backgroundColor: `${domainMaps.colors[dom]}12`, border: `1px solid ${domainMaps.colors[dom]}30` }}>
+                  <span className="px-2 py-1 rounded-md text-[11px] font-medium flex items-center gap-1" style={{ color: '#1f2a37', backgroundColor: `${domainMaps.colors[dom]}12`, border: `1px solid ${domainMaps.colors[dom]}55` }}>
                     {domainMaps.labels[dom]}
                   </span>
                   {domainFlows.map((f: BusinessFlow) => (
@@ -413,8 +429,8 @@ export default function Home() {
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur rounded-xl shadow-lg border border-gray-200 px-4 py-3 max-w-[90%]">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-xs font-medium text-gray-700">◈ {flow.name}</span>
-                      <span className="text-[10px] text-gray-400">{flow.description}</span>
-                      <span className="text-[10px] text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">{flow.steps.length} 步</span>
+                      <span className="text-[11px] text-gray-400">{flow.description}</span>
+                      <span className="text-[11px] text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">{flow.steps.length} 步</span>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
                       {flow.steps.map((s, i) => (
@@ -423,11 +439,11 @@ export default function Home() {
                             className="group flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300"
                             onClick={() => handleLocateNode(s.nodeId)}
                           >
-                            <span className="w-4 h-4 rounded-full bg-blue-500 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                            <span className="w-4 h-4 rounded-full bg-blue-500 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0">
                               {i + 1}
                             </span>
                             <span className="text-gray-700 group-hover:text-blue-600">{nodeName(s.nodeId)}</span>
-                            <span className="text-[10px] text-gray-400 hidden md:inline">{s.label}</span>
+                            <span className="text-[11px] text-gray-400 hidden md:inline">{s.label}</span>
                           </button>
                           {i < flow.steps.length - 1 && <span className="text-gray-300 text-xs">→</span>}
                         </React.Fragment>
@@ -575,5 +591,14 @@ export default function Home() {
         })()}
       </Modal>
     </Layout>
+  )
+}
+
+export default function Page() {
+  // useSearchParams 在静态导出时必须位于 Suspense 边界内
+  return (
+    <Suspense fallback={<div className="wb-page"><div className="wb-panel wb-empty-state">正在读取拓扑…</div></div>}>
+      <TopologyPageInner />
+    </Suspense>
   )
 }
