@@ -41,7 +41,7 @@
     "elkjs": "^0.12.0",
     "js-yaml": "^4.3.2",
     "next": "^16.4.6",
-    "react": "^19.2.8",
+    "react": "^19.3.1",
     "react-dom": "^19.2.8",
     "uuid": "^14.0.2"
   },
@@ -49,7 +49,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/dagre": "^0.7.54",
     "@types/node": "^26.5.0",
-    "@types/react": "^19.2.18",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.7",
     "autoprefixer": "^10.5.5",
     "eslint": "^9.39.4",
