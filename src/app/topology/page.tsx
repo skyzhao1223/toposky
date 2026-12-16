@@ -457,6 +457,7 @@ export default function Home() {
             <div className="flex-1 min-h-0 p-4 overflow-y-auto">
               <ConfigPanel
                 data={data}
+                readOnly={readOnly}
                 onChange={handleDataChange}
                 selectedNodeId={selectedNodeId}
                 onLocateNode={handleLocateNode}

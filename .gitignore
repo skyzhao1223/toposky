@@ -8,6 +8,9 @@ out/
 # production
 build/
 
+# 本地面向设计/截图的过程产物（不作为发布输入）
+.oil-ui/
+
 # misc
 .DS_Store
 *.pem

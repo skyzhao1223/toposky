@@ -360,6 +360,29 @@ test('dense 图默认 10,000 路径上限生效，仍与唯一节点 trust/total
   assert.ok(a.down.every((n) => n.reviewFlags.includes('exploration-incomplete')))
 })
 
+test('截断时优先保住直接依赖：分层稠密图 depth=3 仍枚举全部 1 跳候选', () => {
+  // 3 层 × 30 全连接：focus 的每个下游各带 900 条 2 跳路径，DFS 会把预算耗在第一棵子树上
+  const layers = Array.from({ length: 3 }, (_, layer) => Array.from({ length: 30 }, (_, i) => `layer-${layer}-${i}`))
+  const ids = ['focus', ...layers.flat()]
+  const relations = []
+  for (const to of layers[0]) relations.push(rel(`focus-${to}`, 'focus', to))
+  for (let layer = 0; layer < 2; layer += 1) {
+    for (const from of layers[layer]) {
+      for (const to of layers[layer + 1]) relations.push(rel(`${from}-${to}`, from, to))
+    }
+  }
+  const d = graph(ids, relations)
+  const a = computeImpact(d, 'focus', 3)
+  assert.equal(a.coverage.complete, false)
+  // 关键断言：截断不能吞掉直接依赖。旧实现这里只找到 1 个 depth-1 下游。
+  const depth1 = a.down.filter((n) => n.depth === 1)
+  assert.equal(depth1.length, 30)
+  assert.deepEqual(depth1.map((n) => n.id).sort(), [...layers[0]].sort())
+  // 覆盖度必须说清「哪几跳仍是穷举的」：1–2 跳完整（30+900 条），3 跳被截断
+  assert.equal(a.coverage.down.completeThroughDepth, 2)
+  assert.equal(a.coverage.up.completeThroughDepth, 3)
+})
+
 test('恰好达到探索上限但已穷尽，coverage 仍为 complete；支持 default cap', () => {
   const d = graph(['a', 'b', 'c'], [rel('ab', 'a', 'b'), rel('bc', 'b', 'c')])
   const a = computeImpact(d, 'a', 2, { maxPaths: 2 })

@@ -15,6 +15,7 @@ import {
   DOMAIN_REGISTRY,
   buildBusinessLineMaps,
   buildProcessHostMaps,
+  RESERVED_KEYS,
 } from '@/types'
 
 export interface ValidationResult {
@@ -101,6 +102,9 @@ export function validateTopology(input: unknown): ValidationResult {
         errors.push(`节点 ${n.id} 的 ${env} 环境 status 非法：${info.status}`)
       }
     })
+    if (n.id && RESERVED_KEYS.has(n.id)) {
+      errors.push(`节点 id 不能使用保留键：${n.id}`)
+    }
   })
 
   // 每个系统至多一个代表节点（系统级关系挂靠点）
@@ -147,6 +151,13 @@ export function validateTopology(input: unknown): ValidationResult {
     if (r.evidence?.verdict && !validVerdicts.has(r.evidence.verdict)) {
       errors.push(`关系 ${r.id} 的 evidence.verdict 非法：${r.evidence.verdict}`)
     }
+    // pendingData 是枚举，不是自由文本：放进来会被当成标签/统计键渲染
+    if (r.evidence?.pendingData && !Object.hasOwn(PENDING_DATA_LABELS, r.evidence.pendingData)) {
+      errors.push(`关系 ${r.id} 的 evidence.pendingData 非法：${String(r.evidence.pendingData)}`)
+    }
+    if (r.id && RESERVED_KEYS.has(r.id)) {
+      errors.push(`关系 id 不能使用保留键：${r.id}`)
+    }
     // 一致性：有反证的边必须 doubtful；反之 doubtful 应标注 verdict（无证据 vs 有反证）
     if (r.evidence?.verdict === 'refutes' && r.confidence !== 'doubtful') {
       warnings.push(`关系 ${r.id} 标了 evidence.verdict=refutes（有反证）但 confidence=${r.confidence}：应降为 doubtful`)
@@ -186,17 +197,16 @@ export function validateTopology(input: unknown): ValidationResult {
   }
   const noContractTarget = rels.filter((r) => !r.contract || !r.contract.target).length
   if (rels.length && noContractTarget && !noContract) {
-    const fam = { 内部服务: 0, Nacos: 0, 关系型库: 0, 消息中间件: 0, 其他: 0 }
-    const nameOfNode = (id: string) => ((data.nodes.find((n) => n.id === id) || {}).name || '') + ' ' + id
+    // 按契约机制（contract.kind）归类，不做节点名关键词匹配：节点改名不应改变统计口径
+    const fam = { http: 0, rpc: 0, mq: 0, db: 0, file: 0, other: 0 } as Record<string, number>
     rels.filter((r) => r.contract && r.contract.kind && !r.contract.target).forEach((r) => {
-      const key = nameOfNode(r.target)
-      if (/nacos/i.test(key)) fam.Nacos += 1
-      else if (/mysql|sqlserver|dameng|oracle|postgres|tidb/i.test(key)) fam.关系型库 += 1
-      else if (/kafka|rocketmq|rabbit|redis|elasticsearch/i.test(key)) fam.消息中间件 += 1
-      else if (/ks3|对象存储|官网|NCC|汇联易|携程|滴滴|同程|高德|Moka|秀合同|阿里云/i.test(key)) fam.其他 += 1
-      else fam.内部服务 += 1
+      const kind = r.contract!.kind as string
+      fam[kind] = (fam[kind] || 0) + 1
     })
-    const famDetail = Object.entries(fam).filter(([, v]) => v > 0).map(([k, v]) => k + ' ' + v).join(' · ')
+    const famDetail = Object.entries(fam)
+      .filter(([, v]) => v > 0)
+      .map(([k, v]) => `${CONTRACT_KIND_LABELS[k as keyof typeof CONTRACT_KIND_LABELS] || k} ${v}`)
+      .join(' · ')
     const located = rels.filter((r) => r.contract && r.contract.target).length
     warnings.push(
       `契约定位：${located}/${rels.length} 已定位到具体落点；其余 ${noContractTarget} 条只有 contract.kind（${famDetail}）` +
@@ -214,7 +224,9 @@ export function validateTopology(input: unknown): ValidationResult {
   if (ev.needsReview) {
     const doubtful = rels.filter((r) => r.confidence === 'doubtful')
     const head = doubtful.slice(0, 5).map((r) => r.id).join('、')
-    const pending = Object.entries(ev.byPending).map(([k, v]) => (PENDING_DATA_LABELS[k as keyof typeof PENDING_DATA_LABELS] || k) + ' ' + v).join(' · ')
+    const pending = Object.entries(ev.byPending)
+      .map(([k, v]) => (Object.hasOwn(PENDING_DATA_LABELS, k) ? PENDING_DATA_LABELS[k as keyof typeof PENDING_DATA_LABELS] : '待查原因未登记') + ' ' + v)
+      .join(' · ')
     warnings.push(
       `${ev.needsReview} 条关系需人工复核（refutes ${ev.byVerdict.refutes} / absent ${ev.byVerdict.absent} / doubtful ${doubtful.length}）：` +
         `不可用于对外承诺；在等什么：${pending}；doubtful：${head}${doubtful.length > 5 ? ' 等' : ''}`,
@@ -240,7 +252,8 @@ export function validateTopology(input: unknown): ValidationResult {
   // BFF 是服务端组件，作为系统锚点是合理的，不算「缺后端节点」
   const sysOnAccess = rels.filter((r) => {
     const sn = nodeById.get(r.source)
-    return r.scope === 'system' && nodeLayer(sn!) === 'access' && sn?.appType !== 'bff'
+    // 悬空端点已在上面报错；这里不能再对 undefined 调 nodeLayer
+    return r.scope === 'system' && sn !== undefined && nodeLayer(sn) === 'access' && sn.appType !== 'bff'
   })
   if (sysOnAccess.length) {
     const sysSet = new Set(sysOnAccess.map((r) => nodeById.get(r.source)?.systemId).filter(Boolean))

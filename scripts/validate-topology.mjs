@@ -182,17 +182,17 @@ if (rels.length && noContract) {
 const noContractTarget = rels.filter((r) => !r.contract || !r.contract.target).length
 if (rels.length && noContractTarget && !noContract) {
   // 拆开说：哪些还能补、哪些本来就没有接口契约 —— 否则「N 条只有 kind」读起来像全都可补
-  const fam = { 内部服务: 0, Nacos: 0, 关系型库: 0, 消息中间件: 0, 其他: 0 }
-  const nameOfNode = (id) => ((data.nodes.find((n) => n.id === id) || {}).name || '') + ' ' + id
+  // 按契约机制（contract.kind）归类，不做节点名关键词匹配：节点改名不应改变统计口径
+  const fam = { http: 0, rpc: 0, mq: 0, db: 0, file: 0, other: 0 }
   rels.filter((r) => r.contract && r.contract.kind && !r.contract.target).forEach((r) => {
-    const key = nameOfNode(r.target)
-    if (/nacos/i.test(key)) fam.Nacos += 1
-    else if (/mysql|sqlserver|dameng|oracle|postgres|tidb/i.test(key)) fam.关系型库 += 1
-    else if (/kafka|rocketmq|rabbit|redis|elasticsearch/i.test(key)) fam.消息中间件 += 1
-    else if (/ks3|对象存储|官网|NCC|汇联易|携程|滴滴|同程|高德|Moka|秀合同|阿里云/i.test(key)) fam.其他 += 1
-    else fam.内部服务 += 1
+    const kind = r.contract.kind
+    fam[kind] = (fam[kind] || 0) + 1
   })
-  const famDetail = Object.entries(fam).filter(([, v]) => v > 0).map(([k, v]) => k + ' ' + v).join(' · ')
+  const CONTRACT_KIND_LABELS = { http: 'HTTP 接口', rpc: 'RPC / 方法', mq: '消息 Topic', db: '数据库表', file: '文件 / 对象', other: '其他' }
+  const famDetail = Object.entries(fam)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${CONTRACT_KIND_LABELS[k] || k} ${v}`)
+    .join(' · ')
   const located = rels.filter((r) => r.contract && r.contract.target).length
   warn(
     `契约定位：${located}/${rels.length} 已定位到具体落点；其余 ${noContractTarget} 条只有 contract.kind（${famDetail}）` +

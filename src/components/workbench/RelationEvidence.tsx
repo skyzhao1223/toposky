@@ -18,6 +18,12 @@ export interface RelationEvidenceProps {
   className?: string
 }
 
+/** 数据驱动的枚举键一律带兜底：未知/原型键不能当标签或 React 子节点渲染 */
+export function pendingDataLabel(key: string | undefined, fallback = '需人工复核来源、契约与当前配置。'): string {
+  if (!key) return fallback
+  return Object.hasOwn(PENDING_DATA_LABELS, key) ? PENDING_DATA_LABELS[key as keyof typeof PENDING_DATA_LABELS] : fallback
+}
+
 export function evidenceStatusLabel(state: EvidenceState): string {
   switch (state) {
     case 'supports': return '支持记录'
@@ -105,7 +111,7 @@ export default function RelationEvidence({ relation, nodes, expanded, onExpanded
           <div><dt>核实记录时间</dt><dd>{relation.evidence?.verifiedAt || '未录入'}<span className={styles.detailNote}>录入时间不是实时检查时间。</span></dd></div>
           {evidence.note && <div><dt>来源备注</dt><dd>{evidence.note}</dd></div>}
           {relation.description && <div><dt>关系描述</dt><dd>{relation.description}</dd></div>}
-          {evidence.needsReview && <div><dt>待查 / 复核</dt><dd>{evidence.pendingData ? PENDING_DATA_LABELS[evidence.pendingData] : '需人工复核来源、契约与当前配置。'}{evidence.refuted && <span className={styles.detailNote}>已有反证记录，不能当作已确认依赖或发布保证。</span>}</dd></div>}
+          {evidence.needsReview && <div><dt>待查 / 复核</dt><dd>{pendingDataLabel(evidence.pendingData)}{evidence.refuted && <span className={styles.detailNote}>已有反证记录，不能当作已确认依赖或发布保证。</span>}</dd></div>}
         </dl>
       </div>}
     </div>

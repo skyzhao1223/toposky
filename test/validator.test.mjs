@@ -23,6 +23,7 @@ registerHooks({
 })
 const { validateTopology } = await import('../src/lib/validateTopology.ts')
 const { checkTopologyShape } = await import('../src/lib/topologyShape.ts')
+const summaryModule = await import('../src/lib/evidence.ts')
 
 const ROOT = process.cwd()
 const DEMO = path.join(ROOT, 'examples/demo/topology.json')
@@ -247,4 +248,44 @@ test('缺证据/核实/强度仍只提醒；注册表缺 name/color 保留原有
   const cli = runValidate(value, 'missing-evidence-warnings')
   assert.equal(cli.status, 0)
   assert.match(cli.output, /未填写 evidence/)
+})
+
+test('系统级关系 + 悬空 source：报错但不抛 TypeError（PUT/预览会复用同一条路径）', () => {
+  const value = minimal()
+  value.relations.push({ id: 'sys-dangling', source: 'ghost', target: value.nodes[0].id, relationType: 'depends_on', scope: 'system' })
+  let runtime
+  assert.doesNotThrow(() => { runtime = validateTopology(value) })
+  assert.equal(runtime.ok, false)
+  assert.match(runtime.errors.join('\n'), /source 指向不存在的节点/)
+  const cli = runValidate(value, 'sys-dangling')
+  assert.equal(cli.status, 1)
+  assert.doesNotMatch(cli.output, /TypeError/)
+})
+
+test('pendingData 与保留键：枚举外的值、__proto__/constructor 一律拒绝，不进标签与统计', () => {
+  for (const bad of ['constructor', '__proto__', 'whatever']) {
+    const value = minimal()
+    value.relations[0].evidence = { kind: 'code', pendingData: bad }
+    const runtime = validateTopology(value)
+    assert.equal(runtime.ok, false, `pendingData=${bad} 应被拒绝`)
+    assert.match(runtime.errors.join('\n'), /pendingData 非法/)
+  }
+  for (const reserved of ['__proto__', 'constructor']) {
+    const value = minimal()
+    // JSON.parse 里 __proto__ 只是普通键，必须显式拦下，否则标签/计数会被原型链劫持
+    value.nodes.push(JSON.parse(`{"id":"${reserved}","name":"x","description":"y"}`))
+    const runtime = validateTopology(value)
+    assert.equal(runtime.ok, false)
+    assert.match(runtime.errors.join('\n'), /保留键/)
+  }
+})
+
+test('证据统计对原型键免疫：byPending/byKind 只累加数字，不返回函数', () => {
+  const value = minimal()
+  value.relations[0].evidence = { kind: '__proto__', pendingData: 'constructor' }
+  const { evidenceSummary } = summaryModule
+  const sum = evidenceSummary(value.relations)
+  for (const n of Object.values(sum.byPending)) assert.equal(typeof n, 'number')
+  for (const n of Object.values(sum.byKind)) assert.equal(typeof n, 'number')
+  assert.equal(Object.getPrototypeOf(sum.byPending), null)
 })

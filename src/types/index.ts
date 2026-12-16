@@ -222,7 +222,7 @@ export type PendingData = 'P0-gateway' | 'external-config' | 'manual'
 
 export const PENDING_DATA_LABELS: Record<PendingData, string> = {
   'P0-gateway': '等 API 网关路径表',
-  'external-config': '等外部配置/台账（Nacos、NCC、用友、APM 等）',
+  'external-config': '等外部配置/台账（注册中心、账号权限、APM 等）',
   manual: '需人工确认',
 }
 
@@ -232,7 +232,7 @@ export interface RelationEvidence {
   /** 可定位的出处：`pom.xml:61` / `gateway-routes.csv:189` / Data ID 等 */
   ref?: string
   note?: string
-  /** 代码核实结论；由 `scripts/verify-relations.mjs` 产出 */
+  /** 代码核实结论；由私有核查流水线产出（本仓库不含核查脚本） */
   verdict?: EvidenceVerdict
   /** 最近一次核实时间（ISO） */
   verifiedAt?: string
@@ -617,11 +617,16 @@ export const HOST_COLORS: Record<string, string> = Object.fromEntries(
 )
 
 /** 宿主引擎词表派生：优先数据声明，缺失回退内置默认 */
+/** JSON 里可以改写原型链的键：数据驱动的 id 一律不得占用 */
+export const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 export function buildProcessHostMaps(data?: { processHosts?: ProcessHostConfig[] }) {
   const hosts = data?.processHosts?.length ? data.processHosts : DEFAULT_PROCESS_HOSTS
-  const labels: Record<string, string> = {}
-  const colors: Record<string, string> = {}
+  // 无原型对象：processHosts 来自数据文件，__proto__/constructor 之类的 id 不能改写原型链
+  const labels: Record<string, string> = Object.create(null) as Record<string, string>
+  const colors: Record<string, string> = Object.create(null) as Record<string, string>
   hosts.forEach((h) => {
+    if (RESERVED_KEYS.has(h.id)) return
     labels[h.id] = h.name
     colors[h.id] = h.color
   })

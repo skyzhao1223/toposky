@@ -56,10 +56,13 @@ Sources: [evidence semantics](<../src/lib/evidence.ts>), [runtime validation](<.
 2. `paths` preserves explored alternatives; node `needsReview` / `reviewFlags` aggregate them. A strong
    representative path does not cancel absent, unverified or refuted alternatives. Refuted paths stay
    visible as pending-review candidates, not established dependency facts.
-3. Exploration is capped at **10,000 candidate paths per direction**. `coverage.complete=false` means
-   the result is an explored candidate lower bound, not full scope. Even true completeness applies
-   only to the supplied graph at selected depth, never all real-world dependencies. Full path arrays
-   can be large for dense graphs; no runtime-condition/interface-field analysis is performed.
+3. Exploration is capped at **10,000 candidate paths per direction**. Paths are enumerated hop by
+   hop, so the cap costs the farthest layers first: direct neighbours are enumerated before deeper
+   alternatives, and `completeThroughDepth` reports the deepest exhaustive hop when
+   `coverage.complete=false`. Truncation still means the result is an explored candidate lower
+   bound, not full scope. Even true completeness applies only to the supplied graph at selected
+   depth, never all real-world dependencies. Full path arrays can be large for dense graphs; no
+   runtime-condition/interface-field analysis is performed.
 4. `trust` and `summary.total` use unique upstream ∪ downstream nodes, excluding focus. The two
    direction lists may overlap and must not simply be added. Cycles/self-loops do not repeat nodes
    within a path or manufacture focus trust.

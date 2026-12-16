@@ -93,8 +93,9 @@ export interface ImpactCoverage {
   exploredPaths: number
   /** 每方向上限；总探索数量不超过 2 * limit。 */
   limit: number
-  up: { complete: boolean; exploredPaths: number }
-  down: { complete: boolean; exploredPaths: number }
+  /** 每方向：complete=false 时，1..completeThroughDepth 跳的路径仍已穷举 */
+  up: { complete: boolean; exploredPaths: number; completeThroughDepth: number }
+  down: { complete: boolean; exploredPaths: number; completeThroughDepth: number }
   ignoredDanglingRelations: number
 }
 
@@ -153,6 +154,9 @@ function annotatePath(nodeIds: string[], edges: { relation: SystemRelation; evid
  * 有界枚举上/下游的简单路径；不可用「节点已见过」剪枝，否则会漏掉较长强路径及其剩余深度预算。
  * 入边/出边先稳定排序，故完整及截断结果均不受 nodes/relations 数组顺序影响。
  * 完整性仅针对当前图谱、指定深度，不代表外部依赖已全部采集或重新核验。
+ *
+ * 枚举按**深度分层**（BFS）而不是一路深入：预算耗尽的代价应落在最远的层，
+ * 不能因为第一个邻居的子树太深，把其余直接依赖（最重要的候选）挤掉。
  */
 export function computeImpact(
   data: TopologyData,
@@ -182,30 +186,39 @@ export function computeImpact(
 
   function traverse(direction: 'up' | 'down') {
     const pathsByNode = new Map<string, ImpactPath[]>()
-    const coverage = { complete: true, exploredPaths: 0 }
+    const coverage = { complete: true, exploredPaths: 0, completeThroughDepth: d }
     const adjacent = direction === 'up' ? incoming : outgoing
-    function visit(ids: string[], edges: { relation: SystemRelation; evidence: EvidenceView }[]): void {
-      if (edges.length >= d) return
-      const cur = ids[ids.length - 1]
-      for (const r of adjacent.get(cur) || []) {
-        const next = direction === 'up' ? r.source : r.target
-        if (ids.includes(next)) continue // 环与自环不重复进入路径，也不把 focus 加入 trust。
-        if (coverage.exploredPaths >= limit) {
-          coverage.complete = false
-          return
+    type PathState = { ids: string[]; edges: { relation: SystemRelation; evidence: EvidenceView }[] }
+    function expand(): void {
+      if (!validFocus) return
+      let frontier: PathState[] = [{ ids: [focusId], edges: [] }]
+      // 逐层推进：第 k 轮只记录 k 跳路径，浅层（直接依赖）永远先于深层被枚举
+      for (let level = 0; level < d && frontier.length > 0; level += 1) {
+        const next: PathState[] = []
+        for (const state of frontier) {
+          const cur = state.ids[state.ids.length - 1]
+          for (const r of adjacent.get(cur) || []) {
+            const target = direction === 'up' ? r.source : r.target
+            if (state.ids.includes(target)) continue // 环与自环不重复进入路径，也不把 focus 加入 trust。
+            if (coverage.exploredPaths >= limit) {
+              coverage.complete = false
+              // 第 level 轮记录的是 level+1 跳路径；更浅的层已经穷举
+              coverage.completeThroughDepth = Math.min(coverage.completeThroughDepth, level)
+              return
+            }
+            const nextIds = [...state.ids, target]
+            const nextEdges = [...state.edges, { relation: r, evidence: evidence.get(r)! }]
+            const paths = pathsByNode.get(target) || []
+            paths.push(annotatePath(nextIds, nextEdges))
+            pathsByNode.set(target, paths)
+            coverage.exploredPaths += 1
+            if (level + 1 < d) next.push({ ids: nextIds, edges: nextEdges })
+          }
         }
-        const nextIds = [...ids, next]
-        const nextEdges = [...edges, { relation: r, evidence: evidence.get(r)! }]
-        const candidate = annotatePath(nextIds, nextEdges)
-        const paths = pathsByNode.get(next) || []
-        paths.push(candidate)
-        pathsByNode.set(next, paths)
-        coverage.exploredPaths += 1
-        visit(nextIds, nextEdges)
-        if (!coverage.complete) return
+        frontier = next
       }
     }
-    if (validFocus) visit([focusId], [])
+    expand()
     const list: ImpactNode[] = [...pathsByNode].map(([id, paths]) => {
       paths.sort(comparePaths)
       const flags = new Set<ImpactReviewFlag>(paths.flatMap((p) => p.reviewFlags))

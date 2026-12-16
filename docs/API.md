@@ -170,12 +170,16 @@ overlap, so their lengths must not simply be added. `trustCommittable` retains i
 for unique nodes with an all-`high` + `supports` path; `trustIndicative` is `low + doubtful`, excluding
 medium. **These are recorded-evidence tiers, not correctness, safety or approval guarantees.**
 
-`coverage` contains `complete`, `exploredPaths`, `limit`, `up` / `down` (`complete`, `exploredPaths`),
-and `ignoredDanglingRelations`. The default limit is **10,000 explored candidate paths per direction**.
-`complete=true` means only that the supplied graph was explored at the chosen depth within the cap;
-it does not mean all real dependencies were collected. When false, output is an **explored candidate
-lower bound**; missing results cannot establish absence, and even a found strong path cannot hide
-unexplored alternatives. Dangling relations are ignored rather than generating invented nodes.
+`coverage` contains `complete`, `exploredPaths`, `limit`, `up` / `down`
+(`complete`, `exploredPaths`, `completeThroughDepth`), and `ignoredDanglingRelations`. The default
+limit is **10,000 explored candidate paths per direction**. Enumeration is layered by depth, so the
+cap is spent on shallower hops first: direct neighbours are always enumerated before deeper
+alternatives, and `completeThroughDepth` states the deepest hop that is still exhaustive when
+`complete=false`. `complete=true` means only that the supplied graph was explored at the chosen depth
+within the cap; it does not mean all real dependencies were collected. When false, output is an
+**explored candidate lower bound**; missing results cannot establish absence, and even a found strong
+path cannot hide unexplored alternatives. Dangling relations are ignored rather than generating
+invented nodes.
 
 Process matching still consumes `process.systems` as **node IDs**, without expanding registry system
 membership. This and persistence caveats remain in [limitations](<LIMITATIONS.md>).

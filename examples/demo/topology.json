@@ -178,7 +178,7 @@
         {
           "name": "客户成功经理",
           "role": "售后支持",
-          "email": "support@example.com"
+          "email": "customer-success@example.com"
         }
       ]
     }

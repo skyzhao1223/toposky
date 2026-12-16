@@ -187,13 +187,15 @@ export interface EvidenceSummary {
 /** 汇总一批关系的证据覆盖情况（写进报告、校验提醒都用它，避免口径漂移） */
 export function evidenceSummary(relations: SystemRelation[]): EvidenceSummary {
   const byVerdict: Record<EvidenceVerdict, number> = { supports: 0, weak: 0, absent: 0, refutes: 0 }
-  const byKind: Record<string, number> = {}
+  // 无原型对象：数据里的 pendingData / evidence.kind 是外部输入，
+  // 用普通对象会被 __proto__ / constructor 这类键污染（甚至把函数当计数返回）
+  const byKind: Record<string, number> = Object.create(null) as Record<string, number>
   let withSource = 0
   let verified = 0
   let committable = 0
   let needsReview = 0
   let verdictButDoubtful = 0
-  const byPending: Record<string, number> = {}
+  const byPending: Record<string, number> = Object.create(null) as Record<string, number>
   for (const r of relations) {
     const v = describeEvidence(r)
     if (r.evidence?.kind) {
@@ -202,7 +204,7 @@ export function evidenceSummary(relations: SystemRelation[]): EvidenceSummary {
     }
     if (v.verified) {
       verified += 1
-      byVerdict[v.verdict as EvidenceVerdict] += 1
+      if (v.verdict && Object.hasOwn(byVerdict, v.verdict)) byVerdict[v.verdict as EvidenceVerdict] += 1
     }
     if (v.committable) committable += 1
     if (v.needsReview) {

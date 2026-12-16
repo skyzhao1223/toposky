@@ -15,6 +15,7 @@ import {
   Tag,
   Collapse,
   Badge,
+  Alert,
 } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, AimOutlined, SearchOutlined, NodeIndexOutlined, MinusCircleOutlined } from '@ant-design/icons'
 import { v4 as uuidv4 } from 'uuid'
@@ -48,12 +49,14 @@ import {
 interface Props {
   data: TopologyData
   onChange: (data: TopologyData) => void
+  /** 只读来源（演示/本地预览）下禁用全部编辑入口，避免「改了但没落地」的假成功 */
+  readOnly?: boolean
   selectedNodeId?: string | null
   onLocateNode?: (nodeId: string) => void
   onFocusEgo?: (nodeId: string) => void
 }
 
-export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNode, onFocusEgo }: Props) {
+export default function ConfigPanel({ data, onChange, readOnly = false, selectedNodeId, onLocateNode, onFocusEgo }: Props) {
   const domainMaps = buildDomainMaps(data)
   const [nodeDrawerOpen, setNodeDrawerOpen] = useState(false)
   const [edgeDrawerOpen, setEdgeDrawerOpen] = useState(false)
@@ -76,13 +79,22 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
 
   const blOptions = Object.entries(blMaps.labels).map(([value, label]) => ({ value, label }))
 
+  // 只读来源把所有写入收敛到一处：先判断再提示，杜绝「toast 成功但数据没变」
+  const commit = (next: TopologyData): boolean => {
+    if (readOnly) return false
+    onChange(next)
+    return true
+  }
+
   const handleAddNode = () => {
+    if (readOnly) return
     setEditingNode(null)
     nodeForm.resetFields()
     setNodeDrawerOpen(true)
   }
 
   const handleEditNode = (node: SystemNode) => {
+    if (readOnly) return
     setEditingNode(node)
     const values: Record<string, unknown> = { ...node }
     const linkKeys = ['repo', 'ones', 'wiki', 'ci', 'monitoring'] as const
@@ -98,9 +110,10 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
   }
 
   const handleDeleteNode = (id: string) => {
+    if (readOnly) return
     const newNodes = data.nodes.filter((n) => n.id !== id)
     const newRelations = data.relations.filter((r) => r.source !== id && r.target !== id)
-    onChange({ ...data, nodes: newNodes, relations: newRelations })
+    if (!commit({ ...data, nodes: newNodes, relations: newRelations })) return
     message.success('已删除')
   }
 
@@ -157,19 +170,21 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
         }
         newNodes = [...data.nodes, newNode]
       }
-      onChange({ ...data, nodes: newNodes })
+      if (!commit({ ...data, nodes: newNodes })) return
       setNodeDrawerOpen(false)
       message.success(editingNode ? '已更新' : '已添加')
     })
   }
 
   const handleAddRelation = () => {
+    if (readOnly) return
     setEditingRelation(null)
     edgeForm.resetFields()
     setEdgeDrawerOpen(true)
   }
 
   const handleEditRelation = (relation: SystemRelation) => {
+    if (readOnly) return
     setEditingRelation(relation)
     edgeForm.setFieldsValue({
       ...relation,
@@ -181,8 +196,9 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
   }
 
   const handleDeleteRelation = (id: string) => {
+    if (readOnly) return
     const newRelations = data.relations.filter((r) => r.id !== id)
-    onChange({ ...data, relations: newRelations })
+    if (!commit({ ...data, relations: newRelations })) return
     message.success('已删除')
   }
 
@@ -216,7 +232,7 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
         }
         newRelations = [...data.relations, newRelation]
       }
-      onChange({ ...data, relations: newRelations })
+      if (!commit({ ...data, relations: newRelations })) return
       setEdgeDrawerOpen(false)
       message.success(editingRelation ? '已更新' : '已添加')
     })
@@ -267,10 +283,14 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
         <Space>
           <Button type="link" size="small" icon={<AimOutlined />} title="定位到图上" onClick={() => onLocateNode?.(record.id)} />
           <Button type="link" size="small" icon={<NodeIndexOutlined />} title="上下游聚焦图" onClick={() => onFocusEgo?.(record.id)} />
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEditNode(record)} />
-          <Popconfirm title="确定删除？" onConfirm={() => handleDeleteNode(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {!readOnly && (
+            <>
+              <Button type="link" size="small" icon={<EditOutlined />} aria-label="编辑系统" onClick={() => handleEditNode(record)} />
+              <Popconfirm title="确定删除？" onConfirm={() => handleDeleteNode(record.id)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />} aria-label="删除系统" />
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -328,10 +348,14 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
       width: 80,
       render: (_: unknown, record: SystemRelation) => (
         <Space>
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEditRelation(record)} />
-          <Popconfirm title="确定删除？" onConfirm={() => handleDeleteRelation(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {!readOnly && (
+            <>
+              <Button type="link" size="small" icon={<EditOutlined />} aria-label="编辑关系" onClick={() => handleEditRelation(record)} />
+              <Popconfirm title="确定删除？" onConfirm={() => handleDeleteRelation(record.id)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />} aria-label="删除关系" />
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -340,23 +364,26 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
   const nodeOptions = data.nodes.map((n) => ({ label: n.name, value: n.id }))
 
   const handleAddBl = () => {
+    if (readOnly) return
     setEditingBl(null)
     blForm.resetFields()
     blForm.setFieldsValue({ color: '#1677ff' })
     setBlDrawerOpen(true)
   }
   const handleEditBl = (bl: BusinessLineConfig) => {
+    if (readOnly) return
     setEditingBl(bl)
     blForm.setFieldsValue(bl)
     setBlDrawerOpen(true)
   }
   const handleDeleteBl = (id: string) => {
+    if (readOnly) return
     const newBls = businessLines.filter((b) => b.id !== id)
     const newGroups = businessLineGroups.map((g) => ({
       ...g,
       children: g.children.filter((c) => c !== id),
     })).filter((g) => g.children.length > 0)
-    onChange({ ...data, businessLines: newBls, businessLineGroups: newGroups })
+    if (!commit({ ...data, businessLines: newBls, businessLineGroups: newGroups })) return
     message.success('已删除')
   }
   const handleBlSubmit = () => {
@@ -372,9 +399,9 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
           if (values.group) {
             newGroups = newGroups.map((g) => g.id === values.group ? { ...g, children: [...g.children, editingBl.id] } : g)
           }
-          onChange({ ...data, businessLines: newBls, businessLineGroups: newGroups.filter((g) => g.children.length > 0) })
+          if (!commit({ ...data, businessLines: newBls, businessLineGroups: newGroups.filter((g) => g.children.length > 0) })) return
         } else {
-          onChange({ ...data, businessLines: newBls })
+          if (!commit({ ...data, businessLines: newBls })) return
         }
       } else {
         const newBl: BusinessLineConfig = { ...values }
@@ -383,7 +410,7 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
         if (values.group) {
           newGroups = newGroups.map((g) => g.id === values.group ? { ...g, children: [...g.children, values.id] } : g)
         }
-        onChange({ ...data, businessLines: newBls, businessLineGroups: newGroups })
+        if (!commit({ ...data, businessLines: newBls, businessLineGroups: newGroups })) return
       }
       setBlDrawerOpen(false)
       message.success(editingBl ? '已更新' : '已添加')
@@ -391,23 +418,26 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
   }
 
   const handleAddBlGroup = () => {
+    if (readOnly) return
     setEditingBlGroup(null)
     blGroupForm.resetFields()
     blGroupForm.setFieldsValue({ color: '#1677ff', children: [] })
     setBlGroupDrawerOpen(true)
   }
   const handleEditBlGroup = (g: BusinessLineGroupConfig) => {
+    if (readOnly) return
     setEditingBlGroup(g)
     blGroupForm.setFieldsValue(g)
     setBlGroupDrawerOpen(true)
   }
   const handleDeleteBlGroup = (id: string) => {
+    if (readOnly) return
     const newGroups = businessLineGroups.filter((g) => g.id !== id)
     const removedGroup = businessLineGroups.find((g) => g.id === id)
     const newBls = businessLines.map((b) =>
       removedGroup?.children.includes(b.id) ? { ...b, group: undefined } : b
     )
-    onChange({ ...data, businessLines: newBls, businessLineGroups: newGroups })
+    if (!commit({ ...data, businessLines: newBls, businessLineGroups: newGroups })) return
     message.success('已删除')
   }
   const handleBlGroupSubmit = () => {
@@ -426,7 +456,7 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
         }
         return { ...b, group: undefined }
       })
-      onChange({ ...data, businessLines: newBls, businessLineGroups: newGroups })
+      if (!commit({ ...data, businessLines: newBls, businessLineGroups: newGroups })) return
       setBlGroupDrawerOpen(false)
       message.success(editingBlGroup ? '已更新' : '已添加')
     })
@@ -471,10 +501,14 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
       title: '操作', key: 'action', width: 80,
       render: (_: unknown, record: BusinessLineConfig) => (
         <Space>
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEditBl(record)} />
-          <Popconfirm title="确定删除？" onConfirm={() => handleDeleteBl(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {!readOnly && (
+            <>
+              <Button type="link" size="small" icon={<EditOutlined />} aria-label="编辑业务线" onClick={() => handleEditBl(record)} />
+              <Popconfirm title="确定删除？" onConfirm={() => handleDeleteBl(record.id)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />} aria-label="删除业务线" />
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -501,10 +535,14 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
       title: '操作', key: 'action', width: 80,
       render: (_: unknown, record: BusinessLineGroupConfig) => (
         <Space>
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEditBlGroup(record)} />
-          <Popconfirm title="确定删除？" onConfirm={() => handleDeleteBlGroup(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {!readOnly && (
+            <>
+              <Button type="link" size="small" icon={<EditOutlined />} aria-label="编辑业务线分组" onClick={() => handleEditBlGroup(record)} />
+              <Popconfirm title="确定删除？" onConfirm={() => handleDeleteBlGroup(record.id)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />} aria-label="删除业务线分组" />
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -556,6 +594,15 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
 
   return (
     <div className="h-full flex flex-col">
+      {readOnly && (
+        <Alert
+          type="info"
+          showIcon
+          className="mb-2 flex-shrink-0"
+          title="当前来源为只读，配置面板不提供编辑"
+          description="演示数据与本地预览不会写回实例；如需修改，请编辑数据文件或在可写实例中操作。"
+        />
+      )}
       <Tabs
         size="small"
         className="flex-1 flex flex-col [&_.ant-tabs-content]:flex-1 [&_.ant-tabs-content]:min-h-0 [&_.ant-tabs-tabpane]:h-full"
@@ -566,9 +613,11 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
             children: (
               <div className="h-full flex flex-col">
                 <div className="mb-3 flex items-center gap-2 flex-shrink-0">
-                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAddNode} size="small">
-                    添加系统
-                  </Button>
+                  {!readOnly && (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={handleAddNode} size="small">
+                      添加系统
+                    </Button>
+                  )}
                   <Input
                     placeholder="搜索节点..."
                     prefix={<SearchOutlined className="text-gray-400" />}
@@ -612,9 +661,11 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
             children: (
               <div className="h-full flex flex-col">
                 <div className="mb-3 flex items-center gap-2 flex-shrink-0">
-                  <Button type="primary" icon={<PlusOutlined />} onClick={handleAddRelation} size="small">
-                    添加关系
-                  </Button>
+                  {!readOnly && (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={handleAddRelation} size="small">
+                      添加关系
+                    </Button>
+                  )}
                   <Input
                     placeholder="搜索关系..."
                     prefix={<SearchOutlined className="text-gray-400" />}
@@ -646,14 +697,18 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
                 <div>
                   <div className="mb-2 flex items-center gap-2">
                     <span className="text-sm font-medium">业务线分组</span>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={handleAddBlGroup} size="small">添加分组</Button>
+                    {!readOnly && (
+                      <Button type="primary" icon={<PlusOutlined />} onClick={handleAddBlGroup} size="small">添加分组</Button>
+                    )}
                   </div>
                   <Table dataSource={businessLineGroups} columns={blGroupColumns} rowKey="id" size="small" pagination={false} />
                 </div>
                 <div>
                   <div className="mb-2 flex items-center gap-2">
                     <span className="text-sm font-medium">业务线</span>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={handleAddBl} size="small">添加业务线</Button>
+                    {!readOnly && (
+                      <Button type="primary" icon={<PlusOutlined />} onClick={handleAddBl} size="small">添加业务线</Button>
+                    )}
                   </div>
                   <Table dataSource={businessLines} columns={blColumns} rowKey="id" size="small" pagination={false} />
                 </div>
@@ -730,7 +785,7 @@ export default function ConfigPanel({ data, onChange, selectedNodeId, onLocateNo
               <Input placeholder="如: https://example.com" />
             </Form.Item>
             <Form.Item name="vendor" label="供应商/外部方" tooltip="仅外部系统填写，owner 请填内部团队">
-              <Input placeholder="如: 汇联易 / 用友" />
+              <Input placeholder="如: 某某 SaaS 服务商" />
             </Form.Item>
           </div>
 

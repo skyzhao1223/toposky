@@ -1,7 +1,7 @@
 name: Link check
 
-# 文档外链巡检。仓库转公开前，指向本仓库自身的链接在匿名访问下不可达，
-# 因此先排除自己（公开后可以删掉 --exclude 里对应的两条）。
+# 文档外链巡检。已排除：本机回环地址（教程里的本地预览）、
+# 生成的依赖清单（npmjs 对批量请求返回 403）、star-history 徽章接口（403）。
 
 on:
   schedule:
@@ -27,8 +27,11 @@ jobs:
             --no-progress
             --max-concurrency 8
             --accept 200,206,429
-            --exclude '^https://github\.com/skyzhao1223/(toposky|toposky-data)'
+            --exclude '^https?://(127\.0\.0\.1|localhost)'
             --exclude '^https://img\.shields\.io'
+            --exclude '^https://api\.star-history\.com'
+            --exclude '^https://www\.npmjs\.com/package'
+            --exclude-path 'THIRD_PARTY_NOTICES.md'
             './**/*.md'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
